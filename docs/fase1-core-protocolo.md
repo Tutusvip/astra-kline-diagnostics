@@ -17,7 +17,11 @@
 - `protocol.py`: 5-baud init (ISO 9141-2), detecção de protocolo a
   partir dos KeyBytes, e `send_and_receive` — que trata o eco half-duplex
   de forma robusta (drena e valida o eco antes de interpretar a resposta
-  real, levantando `EchoMismatchError` em caso de divergência).
+  real, levantando `EchoMismatchError` em caso de divergência) e trata
+  `busyRepeatRequest` (0x21, reenvia a mensagem) e `responsePending` (0x78,
+  só espera mais) como sinais de "tente de novo"/"aguarde", não como
+  falhas fatais — comportamento confirmado lendo o código-fonte real do
+  [freediag](https://github.com/fenugrec/freediag/blob/master/scantool/diag_l2_iso14230.c).
 - `services.py`: `read_ecu_id`, `read_dtcs`, `clear_dtcs`,
   `read_measuring_block` — a camada que a GUI (Fase 3) vai chamar.
 

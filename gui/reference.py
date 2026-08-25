@@ -42,6 +42,8 @@ SERVICOS KWP2000 USADOS NESTA FERRAMENTA
 CODIGOS DE RESPOSTA NEGATIVA (formato: 0x7F + servico + codigo)
 
 - 0x11 serviceNotSupported: o modulo nao reconhece o servico pedido.
+- 0x21 busyRepeatRequest: o modulo esta ocupado -- NAO e uma falha real, a
+  ferramenta reenvia a mensagem automaticamente (ate 3 vezes).
 - 0x31 requestOutOfRange: parametro invalido (ex.: numero de bloco de
   medicao que nao existe).
 - 0x33 securityAccessDenied: a operacao exige Security Access, que ainda
@@ -49,6 +51,13 @@ CODIGOS DE RESPOSTA NEGATIVA (formato: 0x7F + servico + codigo)
 - 0x35 invalidKey: a chave enviada no Security Access esta errada.
 - 0x36 exceedNumberOfAttempts: excesso de tentativas invalidas de Security
   Access -- o modulo fica temporariamente bloqueado.
+- 0x78 responsePending: o modulo avisou que ainda esta processando --
+  tambem NAO e uma falha real, a ferramenta so espera mais um pouco (sem
+  reenviar nada) e le a resposta de novo (ate 5 vezes).
+
+Nota: 0x21 tambem e o ID do servico ReadDataByLocalIdentifier (acima) --
+o mesmo byte tem significados diferentes dependendo do contexto (pedido de
+servico vs. codigo de resposta negativa).
 
 FORMATO DOS CODIGOS DE FALHA (DTC)
 
