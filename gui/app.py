@@ -205,8 +205,13 @@ class AstraApp(ctk.CTk):
         self._run_in_background(self._pair_worker)
 
     def _pair_worker(self) -> None:
+        algorithm = XorSeedKeyAlgorithm(0xFF)
         try:
-            security_access.unlock(self._transport, self._codec, XorSeedKeyAlgorithm(0xFF))
+            seed = security_access.request_seed(self._transport, self._codec)
+            self._output_queue.put(f"[+] Seed recebido: {seed.hex(' ').upper()}")
+            key = algorithm.compute_key(seed)
+            self._output_queue.put(f"[+] Key calculada (XOR placeholder): {key.hex(' ').upper()}")
+            security_access.send_key(self._transport, self._codec, 0x02, key)
             self._output_queue.put("[+] Security Access concluido.")
             remote_pairing.learn_new_key(self._transport, self._codec)
             self._output_queue.put("[+] Pareamento concluido.")
