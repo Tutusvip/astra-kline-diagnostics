@@ -38,15 +38,26 @@ Opel era parte da GM na época do Astra G (2001):
 
 - **`XorSeedKeyAlgorithm(0xFF)`** — com esse valor, equivale a um NOT bit a bit do
   seed inteiro, o mesmo que o "Algoritmo 0" documentado nessa família — o mais simples
-  dos algoritmos conhecidos, e por isso o candidato inicial mais plausível.
-- Os demais (rotação de bits, byte-swap, soma de constante) são os outros blocos de
-  construção comuns nessa família — nenhum foi validado, servem como próximos
-  candidatos a testar em ordem quando tivermos um par seed/key real capturado do
-  veículo.
+  dos algoritmos conhecidos.
+- Os demais blocos de construção genéricos (rotação de bits, byte-swap, soma de
+  constante) são combinações comuns nessa família — nenhum foi validado.
+- **`GmAlgorithmBSeedKeyAlgorithm`** — este é o candidato mais forte encontrado até
+  agora: é um algoritmo real e específico (não um bloco de construção genérico),
+  documentado publicamente como "Algorithm 0x0B" / "Class 2 algo B" numa thread da
+  comunidade GM ([pcmhacking.net](https://web.archive.org/web/20210516120728/https://pcmhacking.net/forums/viewtopic.php?f=4&t=5876&start=30),
+  recuperada via Wayback Machine já que o site bloqueia acesso direto), e **confirmado
+  por um usuário da própria thread como usado numa ECU Corsa C / Barina XC tipo E55**
+  — GM-Europa, a mesma geração de plataforma do Astra G (2001). Os passos (`shift left
+  2, shift right 14, OR, +0xB6B6, byte-swap, -0xFDDA`) foram verificados
+  matematicamente contra o par de exemplo publicado (seed `0x1234` → key `0x8925`) e
+  batem exatamente — é o candidato com maior chance de ser o algoritmo real (ou próximo
+  dele) entre os disponíveis, mas **ainda não confirmado contra o Astra G especificamente**.
 
-**Nenhum desses algoritmos foi confirmado contra hardware real.** São hipóteses
-informadas por pesquisa, não certezas — o único jeito de confirmar é comparando a
-saída de cada um contra uma captura real de seed/key do módulo de alarme do Astra.
+**Nenhum desses algoritmos foi confirmado contra hardware real do Astra G.** São
+hipóteses informadas por pesquisa, não certezas — o único jeito de confirmar é
+comparando a saída de cada um contra uma captura real de seed/key do módulo de alarme
+do Astra. Ao testar quando o cabo chegar, comece por `gm_algorithm_b_corsa_c` (o mais
+plausível) antes dos blocos de construção genéricos.
 
 ### Outro ponto de atenção descoberto na pesquisa (sem correção de código possível ainda)
 

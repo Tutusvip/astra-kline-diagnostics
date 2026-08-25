@@ -97,6 +97,42 @@ class AddConstantSeedKeyAlgorithm(SeedKeyAlgorithm):
         return _int_to_bytes(result, len(seed))
 
 
+class GmAlgorithmBSeedKeyAlgorithm(SeedKeyAlgorithm):
+    """
+    Algoritmo real documentado pela comunidade como "Algorithm 0x0B" / "Class 2
+    algo B" (thread pcmhacking.net "Gm Seed key algorithms", post de usuario
+    "ironduke", confirmado por outro usuario como usado por uma ECU Corsa C /
+    Barina XC tipo E55 -- GM-Europa, mesma geracao de plataforma do Astra G).
+    Fonte (pcmhacking bloqueia acesso direto, recuperado via Wayback Machine):
+    https://web.archive.org/web/20210516120728/https://pcmhacking.net/forums/viewtopic.php?f=4&t=5876&start=30
+
+    Passos (seed/key de 2 bytes, tratados como inteiro de 16 bits):
+        tempseed1 = seed << 2
+        tempseed2 = seed >> 14
+        seed = tempseed1 | tempseed2
+        seed += 0xB6B6
+        seed = byte_swap(seed)
+        seed -= 0xFDDA
+
+    Verificado matematicamente contra o par de exemplo do post original
+    (seed 0x1234 -> key 0x8925). NAO confirmado como o algoritmo do Astra G
+    especificamente -- e o candidato mais concreto encontrado ate agora (de
+    uma ECU contemporanea da mesma plataforma GM-Europa), nao uma garantia.
+    """
+
+    def compute_key(self, seed: bytes) -> bytes:
+        value, width = _seed_to_int(seed)
+        mask = (1 << width) - 1
+        tempseed1 = (value << 2) & mask
+        tempseed2 = (value >> 14) & mask
+        combined = (tempseed1 | tempseed2) & mask
+        combined = (combined + 0xB6B6) & mask
+        swapped = bytes(reversed(_int_to_bytes(combined, len(seed))))
+        swapped_value, _ = _seed_to_int(swapped)
+        result = (swapped_value - 0xFDDA) & mask
+        return _int_to_bytes(result, len(seed))
+
+
 def available_algorithms() -> dict[str, SeedKeyAlgorithm]:
     """
     Candidatos de algoritmo prontos para testar quando o cabo fisico chegar
@@ -110,6 +146,7 @@ def available_algorithms() -> dict[str, SeedKeyAlgorithm]:
         "rotate_right_4": RotateRightSeedKeyAlgorithm(4),
         "byte_swap": ByteSwapSeedKeyAlgorithm(),
         "add_constant_0x1234": AddConstantSeedKeyAlgorithm(0x1234),
+        "gm_algorithm_b_corsa_c": GmAlgorithmBSeedKeyAlgorithm(),
     }
 
 

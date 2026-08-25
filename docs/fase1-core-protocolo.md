@@ -50,6 +50,33 @@ mostra que pares de KeyBytes iguais (`0x08 0x08` ou `0x94 0x94`) são o padrão
 "KW82". `detect_protocol` continua como está por enquanto (não há dado melhor
 sem uma captura real), mas não confie nela às cegas quando o cabo chegar.
 
+## Mapeamento de pinos: ressalva descoberta na pesquisa
+
+O mapeamento original (Pino 7 = Motor, Pino 8 = Alarme, Pino 12 = Imobilizador)
+veio da chave seletora do cabo, mas uma pesquisa no
+[pinout genérico do conector OBD2 da Opel](https://pinoutguide.com/CarElectronics/opel_obd2_diag_pinout.shtml)
+mostra que **vários pinos do conector (2, 3, 7, 8, 9, 11, 12, 13) carregam K-Line**,
+cada um ligado a módulos diferentes dependendo do modelo/ano — e nessa tabela
+genérica, o imobilizador aparece nos pinos 3 e 13, não no 12. Isso sugere que
+o mapeamento de pinos pode variar por submodelo/ano dentro da própria família
+Opel, então o mapeamento atual (vindo da chave seletora do cabo, presumivelmente
+já testada/documentada para o Astra G especificamente) deve ser tratado como a
+melhor informação disponível, mas não como universal — vale confirmar contra o
+manual/chicote do veículo real quando possível.
+
+**Sobre a "W-Line" do imobilizador:** uma pesquisa mais profunda encontrou a frase
+recorrente *"The immobiliser and the Engine ECU is connected together via a
+W-Line (W de Wegfahrsperre, 'imobilizador' em alemão)"*, repetida em guias de
+programação OP-COM. A leitura mais provável (sem uma fonte primária/esquema
+elétrico oficial para confirmar 100%) é que a W-Line é um **fio interno do
+chicote, entre o módulo do imobilizador e a ECU do motor** — não um pino exposto
+no conector OBD2 — e que o handshake por essa linha acontece automaticamente
+entre os dois módulos depois que cada um é programado separadamente pela própria
+porta K-Line (pino 7, no caso da ECU). **Isso é uma boa notícia**: não indica que
+a arquitetura desta ferramenta (falar com cada módulo via K-Line, um de cada vez)
+esteja fundamentalmente errada — mas também não foi confirmado com uma fonte
+técnica primária, então trate como incerteza documentada, não como fato resolvido.
+
 ## 5-baud init via bit-banging (não via baudrate=5)
 
 `RealSerialTransport.send_wakeup_byte` **não** abre a porta serial a

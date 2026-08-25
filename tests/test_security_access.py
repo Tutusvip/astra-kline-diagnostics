@@ -13,6 +13,16 @@ def test_xor_algorithm_computes_key_from_seed():
     assert algorithm.compute_key(bytes([0x12, 0x34])) == bytes([0xED, 0xCB])
 
 
+def test_gm_algorithm_b_matches_documented_example_pair():
+    from astra_kline.security_access import GmAlgorithmBSeedKeyAlgorithm
+
+    # Par seed/key do post original da thread pcmhacking.net (via Wayback Machine),
+    # que documenta o "Algorithm 0x0B" / "Class 2 algo B" usado por uma ECU
+    # Corsa C / Barina XC tipo E55 (GM-Europa, mesma geracao da plataforma do Astra G).
+    algorithm = GmAlgorithmBSeedKeyAlgorithm()
+    assert algorithm.compute_key(bytes([0x12, 0x34])) == bytes([0x89, 0x25])
+
+
 def test_rotate_left_algorithm_rotates_bits_within_seed_width():
     from astra_kline.security_access import RotateLeftSeedKeyAlgorithm
 
