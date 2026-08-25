@@ -1,0 +1,8 @@
+services:
+  astra:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    volumes:
+      - .:/app
+    working_dir: /app
