@@ -15,6 +15,24 @@ class TransportNotOpenError(RuntimeError):
     """A porta/transporte não foi aberta antes do uso."""
 
 
+BAUD_5_BIT_PERIOD_SECONDS = 1.0 / 5  # 200ms por bit a 5 baud
+
+
+def _uart_frame_levels(byte_value: int) -> list[bool]:
+    """
+    Sequencia de niveis de linha (True=alto/idle/mark, False=baixo/espaco) de um
+    frame UART padrao para o byte dado: 1 start bit baixo, 8 bits de dados LSB-first,
+    1 stop bit alto. Usada para bit-bang manual do wake-up a 5 baud, porque a
+    maioria dos adaptadores USB-serial -- incluindo chips FTDI como o FT232RL do
+    cabo KKL 409.1 -- nao consegue configurar a porta para rodar a exatos 5 baud
+    (o minimo tipico suportado pelo driver VCP da FTDI e ~183 baud).
+    """
+    levels = [False]  # start bit
+    levels.extend(bool((byte_value >> i) & 1) for i in range(8))  # dados, LSB first
+    levels.append(True)  # stop bit
+    return levels
+
+
 class ITransport(ABC):
     @abstractmethod
     def open(self) -> None: ...
@@ -82,19 +100,26 @@ class RealSerialTransport(ITransport):
         return ser.read(ser.in_waiting or 0)
 
     def send_wakeup_byte(self, address: int) -> None:
+        """
+        Bit-bang manual do wake-up a 5 baud via toggle do break_condition, ja
+        que abrir a porta com baudrate=5 nao funciona na maioria dos
+        adaptadores USB-serial (ver _uart_frame_levels).
+        """
         self.close()
         wakeup_ser = serial.Serial(
             port=self.port,
-            baudrate=5,
+            baudrate=9600,  # baudrate nominal irrelevante; break_condition controla a linha direto
             bytesize=serial.EIGHTBITS,
             parity=serial.PARITY_NONE,
             stopbits=serial.STOPBITS_ONE,
-            timeout=3.0,
         )
-        wakeup_ser.write(bytes([address]))
-        wakeup_ser.flush()
-        time.sleep(0.5)
-        wakeup_ser.close()
+        try:
+            for level_high in _uart_frame_levels(address):
+                wakeup_ser.break_condition = not level_high
+                time.sleep(BAUD_5_BIT_PERIOD_SECONDS)
+            wakeup_ser.break_condition = False
+        finally:
+            wakeup_ser.close()
         self.open()
 
 

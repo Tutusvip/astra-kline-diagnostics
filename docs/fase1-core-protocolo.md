@@ -38,6 +38,38 @@ iguais → KW82, KeyBytes diferentes → KWP2000. Isso ainda não foi
 validado contra os módulos reais do Astra G — quando tivermos capturas
 reais (com o cabo em mãos), essa regra deve ser revisada.
 
+**Atualização (pesquisa em projetos open-source):** essa regra provavelmente
+está errada. O código-fonte do
+[freediag](https://github.com/fenugrec/freediag/blob/master/scantool/diag_l2_iso9141.c)
+mostra que pares de KeyBytes iguais (`0x08 0x08` ou `0x94 0x94`) são o padrão
+**normal** em veículos ISO9141-2/KWP2000 compatíveis, não um sinal especial de
+"KW82". `detect_protocol` continua como está por enquanto (não há dado melhor
+sem uma captura real), mas não confie nela às cegas quando o cabo chegar.
+
+## 5-baud init via bit-banging (não via baudrate=5)
+
+`RealSerialTransport.send_wakeup_byte` **não** abre a porta serial a
+`baudrate=5` — isso foi corrigido depois de confirmar (documentação da FTDI)
+que o driver VCP padrão da FTDI suporta no mínimo ~183 baud, bem acima de 5.
+Abrir a porta a 5 baud de verdade não funcionaria no cabo KKL 409.1 (chip
+FT232RL).
+
+Em vez disso, o wake-up é feito via **bit-banging manual**: a porta é aberta
+num baud rate qualquer (só para inicializar o driver) e a linha TX é
+controlada diretamente através de `serial.break_condition` (que força a
+linha para nível baixo/alto independente do baud rate configurado),
+alternando entre nível baixo/alto por exatos 200ms por bit (1/5 segundos,
+correspondente a 5 baud), na ordem de um frame UART padrão: start bit baixo,
+8 bits de dados (LSB primeiro), stop bit alto. A função `_uart_frame_levels`
+em `transport.py` calcula essa sequência e é testada isoladamente (sem
+hardware).
+
+**Isso ainda não foi validado contra o cabo real** — a lógica está correta
+em teoria (baseada em como ferramentas como o freediag fazem isso), mas a
+precisão do `time.sleep()` do Python pode sofrer pequena variação (alguns
+ms) por causa do agendador do SO, o que só pode ser confirmado como
+suficiente (ou não) quando o cabo chegar.
+
 ## Como rodar os testes automatizados
 
 ```bash
