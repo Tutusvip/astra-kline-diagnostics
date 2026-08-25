@@ -6,9 +6,10 @@ não está disponível.
 
 import argparse
 
-from astra_kline import protocol, services
+from astra_kline import protocol, remote_pairing, security_access, services
 from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
+from astra_kline.security_access import XorSeedKeyAlgorithm
 from astra_kline.transport import RealSerialTransport, SimulatedTransport
 
 MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
@@ -31,6 +32,11 @@ def main():
     parser.add_argument("--sim", action="store_true", help="Usa transporte simulado (sem cabo fisico)")
     parser.add_argument("--port", default="COM3", help="Porta serial do cabo (ex: COM3)")
     parser.add_argument("--module", default="motor", choices=list(MODULE_ADDRESSES.keys()))
+    parser.add_argument(
+        "--pair",
+        action="store_true",
+        help="Executa Security Access + pareamento de nova chave/telecomando (modulo 'alarme')",
+    )
     args = parser.parse_args()
 
     target_address = MODULE_ADDRESSES[args.module]
@@ -52,6 +58,16 @@ def main():
             print(f"    - {dtc.code} (status 0x{dtc.status:02X})")
     else:
         print("[+] Nenhum DTC encontrado.")
+
+    if args.pair:
+        print("[*] Executando Security Access (algoritmo placeholder, XOR)...")
+        try:
+            security_access.unlock(transport, codec, XorSeedKeyAlgorithm(0xFF))
+            print("[+] Security Access concluido com sucesso.")
+            remote_pairing.learn_new_key(transport, codec)
+            print("[+] Rotina de pareamento executada com sucesso.")
+        except Exception as err:
+            print(f"[-] Falha no pareamento: {err}")
 
     transport.close()
 
