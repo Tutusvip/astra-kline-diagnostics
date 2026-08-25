@@ -8,10 +8,11 @@ import threading
 
 import customtkinter as ctk
 
-from astra_kline import protocol
+from astra_kline import protocol, remote_pairing, security_access, services
 from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
 from astra_kline.logging_transport import LoggingTransport
+from astra_kline.security_access import XorSeedKeyAlgorithm
 from astra_kline.transport import RealSerialTransport, SimulatedTransport
 
 MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
@@ -64,6 +65,17 @@ class AstraApp(ctk.CTk):
         actions_frame = ctk.CTkFrame(self)
         actions_frame.pack(fill="x", padx=10, pady=(0, 10))
         self.action_buttons: list[ctk.CTkButton] = []
+
+        actions = [
+            ("Ler ECU ID", self._on_read_ecu_id_clicked),
+            ("Ler DTCs", self._on_read_dtcs_clicked),
+            ("Limpar DTCs", self._on_clear_dtcs_clicked),
+            ("Pareamento", self._on_pair_clicked),
+        ]
+        for label, handler in actions:
+            button = ctk.CTkButton(actions_frame, text=label, command=handler, state="disabled")
+            button.pack(side="left", padx=5)
+            self.action_buttons.append(button)
 
         body = ctk.CTkFrame(self)
         body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -149,3 +161,54 @@ class AstraApp(ctk.CTk):
         self.connect_button.configure(text="Conectar")
         for button in self.action_buttons:
             button.configure(state="disabled")
+
+    # ---- acoes ----
+
+    def _run_in_background(self, fn) -> None:
+        threading.Thread(target=fn, daemon=True).start()
+
+    def _on_read_ecu_id_clicked(self) -> None:
+        self._run_in_background(self._read_ecu_id_worker)
+
+    def _read_ecu_id_worker(self) -> None:
+        try:
+            ecu_id = services.read_ecu_id(self._transport, self._codec)
+            self._output_queue.put(f"[+] Identificacao do modulo: {ecu_id}")
+        except Exception as err:
+            self._output_queue.put(f"[-] Erro ao ler identificacao: {err}")
+
+    def _on_read_dtcs_clicked(self) -> None:
+        self._run_in_background(self._read_dtcs_worker)
+
+    def _read_dtcs_worker(self) -> None:
+        try:
+            dtcs = services.read_dtcs(self._transport, self._codec)
+            if dtcs:
+                for dtc in dtcs:
+                    self._output_queue.put(f"[+] DTC: {dtc.code} (status 0x{dtc.status:02X})")
+            else:
+                self._output_queue.put("[+] Nenhum DTC encontrado.")
+        except Exception as err:
+            self._output_queue.put(f"[-] Erro ao ler DTCs: {err}")
+
+    def _on_clear_dtcs_clicked(self) -> None:
+        self._run_in_background(self._clear_dtcs_worker)
+
+    def _clear_dtcs_worker(self) -> None:
+        try:
+            services.clear_dtcs(self._transport, self._codec)
+            self._output_queue.put("[+] DTCs limpos com sucesso.")
+        except Exception as err:
+            self._output_queue.put(f"[-] Erro ao limpar DTCs: {err}")
+
+    def _on_pair_clicked(self) -> None:
+        self._run_in_background(self._pair_worker)
+
+    def _pair_worker(self) -> None:
+        try:
+            security_access.unlock(self._transport, self._codec, XorSeedKeyAlgorithm(0xFF))
+            self._output_queue.put("[+] Security Access concluido.")
+            remote_pairing.learn_new_key(self._transport, self._codec)
+            self._output_queue.put("[+] Pareamento concluido.")
+        except Exception as err:
+            self._output_queue.put(f"[-] Erro no pareamento: {err}")
