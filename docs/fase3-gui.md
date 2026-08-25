@@ -6,9 +6,31 @@
   que notifica um callback a cada byte TX/RX -- a base do sniffer, sem precisar mexer em
   `transport.py`, `protocol.py` ou `services.py`.
 - `gui/app.py`: janela `AstraApp` com painel de conexao (modo simulado/real, porta,
-  modulo), painel de acoes (Ler ECU ID, Ler DTCs, Limpar DTCs, Pareamento) e painel de
-  trafego em tempo real.
+  modulo), painel de acoes (Ler ECU ID, Ler DTCs, Limpar DTCs, Pareamento), uma
+  tabela de DTCs (codigo + status) e painel de trafego em tempo real (ocultavel via
+  checkbox "Mostrar trafego (sniffer)").
 - `gui_main.py`: ponto de entrada (`python gui_main.py`).
+
+## Pesquisa de UX em ferramentas similares
+
+Uma pesquisa comparando a interface de ForScan, Car Scanner ELM OBD2, ScanMyOpel,
+OP-COM e ferramentas Python open-source (pyOBDA, PyOBD-Dashboard, obd_gui) encontrou
+3 padroes recorrentes:
+
+1. **Log de trafego bruto oculto por padrao/opcional** — a maioria das ferramentas
+   voltadas ao usuario final esconde o log hex/AT bruto atras de uma opcao avancada,
+   mostrando por padrao so resultados interpretados. Aplicado: checkbox "Mostrar
+   trafego (sniffer)" (o painel continua visivel por padrao aqui, ja que entender o
+   trafego bruto e parte do proposito desta ferramenta -- diferente de um scanner
+   comercial focado so no resultado).
+2. **DTCs em lista/tabela com codigo + status, nao em texto corrido** — aplicado: os
+   DTCs agora aparecem numa `ttk.Treeview` (colunas Codigo/Status) atualizada ao vivo
+   pelo botao "Ler DTCs", em vez de linhas soltas no painel de Resultados.
+3. **Organizacao por modulo como eixo estrutural** (arvore/abas de modulo, com
+   Identificacao/DTC/Dados ao vivo dentro de cada um) em vez de um dropdown unico +
+   barra de botoes generica. **Nao aplicado ainda** — documentado como melhoria
+   futura em [melhorias-futuras.md](melhorias-futuras.md#gui-organizar-por-módulo-em-vez-de-dropdown-único--botões-genéricos),
+   ja que com só 3 modulos o ganho nao justifica a complexidade agora.
 
 ## Como rodar
 
