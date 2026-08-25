@@ -14,6 +14,7 @@ from astra_kline.framing import KWP2000Frame
 from astra_kline.logging_transport import LoggingTransport
 from astra_kline.security_access import XorSeedKeyAlgorithm
 from astra_kline.transport import RealSerialTransport, SimulatedTransport
+from gui.reference import open_reference_window
 
 MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
 
@@ -61,6 +62,10 @@ class AstraApp(ctk.CTk):
 
         self.status_label = ctk.CTkLabel(conn_frame, text="Desconectado")
         self.status_label.pack(side="left", padx=15)
+
+        ctk.CTkButton(
+            conn_frame, text="Referencia", command=self._on_reference_clicked, fg_color="gray30"
+        ).pack(side="right", padx=5)
 
         actions_frame = ctk.CTkFrame(self)
         actions_frame.pack(fill="x", padx=10, pady=(0, 10))
@@ -217,3 +222,8 @@ class AstraApp(ctk.CTk):
             self._output_queue.put("[+] Pareamento concluido.")
         except Exception as err:
             self._output_queue.put(f"[-] Erro no pareamento: {err}")
+
+    # ---- referencia ----
+
+    def _on_reference_clicked(self):
+        return open_reference_window(self)

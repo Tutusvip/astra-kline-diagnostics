@@ -1,32 +1,15 @@
-import pytest
-
-from gui.app import AstraApp
-
-
-@pytest.fixture(scope="module")
-def app():
-    """
-    Uma unica janela reutilizada por todos os testes deste modulo. Criar e
-    destruir uma janela Tk por teste e instavel (callbacks internos do
-    customtkinter agendados via `after` continuam pendentes brevemente apos
-    o destroy e podem colidir com a criacao da proxima janela no mesmo
-    processo) -- reaproveitar a janela e resetar o estado entre testes evita
-    isso por completo.
-    """
-    instance = AstraApp()
-    instance.withdraw()
-    yield instance
-    instance.destroy()
+# As fixtures `app` (janela Tk compartilhada) e `_reset_app_state` (reset entre
+# testes) vivem em conftest.py, para serem reaproveitadas por outros modulos de
+# teste de GUI (ex.: tests/test_reference.py) sem recriar a janela.
 
 
-@pytest.fixture(autouse=True)
-def _reset_app_state(app):
-    app._disconnect()
-    for box in (app.output_box, app.traffic_box):
-        box.configure(state="normal")
-        box.delete("1.0", "end")
-        box.configure(state="disabled")
-    yield
+def test_reference_button_opens_reference_window(app):
+    window = app._on_reference_clicked()
+    try:
+        window.update()
+        assert "Pino 8" in window.textbox.get("1.0", "end")
+    finally:
+        window.destroy()
 
 
 def test_connect_worker_in_simulated_mode_updates_status_and_output(app):
