@@ -1,5 +1,6 @@
 from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
+from astra_kline.security_access import XorSeedKeyAlgorithm
 
 
 def _make_ecu():
@@ -57,3 +58,62 @@ def test_unsupported_service_returns_negative_response():
     parsed = codec.parse(raw_response)
     assert parsed.is_negative is True
     assert parsed.negative_code == 0x11
+
+
+def _ready_ecu():
+    """ECU apos o handshake de KeyBytes, pronta para receber requisicoes de servico
+    (ainda nao autenticada via Security Access)."""
+    ecu, codec = _make_ecu()
+    ecu.on_wakeup(0x01)
+    ecu.on_bytes(bytes([0x8F ^ 0xFF]))
+    return ecu, codec
+
+
+def test_request_seed_returns_fixed_seed():
+    ecu, codec = _ready_ecu()
+    request = codec.build(bytes([0x27, 0x01]))
+    raw_response = ecu.on_bytes(request)
+    parsed = codec.parse(raw_response)
+    assert parsed.payload == bytes([0x67, 0x01, 0x12, 0x34])
+
+
+def test_send_correct_key_unlocks_and_allows_pairing():
+    ecu, codec = _ready_ecu()
+    ecu.on_bytes(codec.build(bytes([0x27, 0x01])))
+    algorithm = XorSeedKeyAlgorithm(0xFF)
+    key = algorithm.compute_key(bytes([0x12, 0x34]))
+    raw_response = ecu.on_bytes(codec.build(bytes([0x27, 0x02]) + key))
+    parsed = codec.parse(raw_response)
+    assert parsed.is_negative is False
+
+    raw_pair_response = ecu.on_bytes(codec.build(bytes([0x31, 0xE0])))
+    parsed_pair = codec.parse(raw_pair_response)
+    assert parsed_pair.payload == bytes([0x71, 0xE0, 0x00])
+
+
+def test_send_wrong_key_returns_invalid_key_negative_response():
+    ecu, codec = _ready_ecu()
+    ecu.on_bytes(codec.build(bytes([0x27, 0x01])))
+    wrong_key = bytes([0x00, 0x00])
+    raw_response = ecu.on_bytes(codec.build(bytes([0x27, 0x02]) + wrong_key))
+    parsed = codec.parse(raw_response)
+    assert parsed.is_negative is True
+    assert parsed.negative_code == 0x35
+
+
+def test_three_failed_key_attempts_lock_the_module():
+    ecu, codec = _ready_ecu()
+    wrong_key = bytes([0x00, 0x00])
+    for _ in range(3):
+        ecu.on_bytes(codec.build(bytes([0x27, 0x01])))
+        raw_response = ecu.on_bytes(codec.build(bytes([0x27, 0x02]) + wrong_key))
+    parsed = codec.parse(raw_response)
+    assert parsed.negative_code == 0x36
+
+
+def test_pairing_routine_without_unlock_is_denied():
+    ecu, codec = _ready_ecu()
+    raw_response = ecu.on_bytes(codec.build(bytes([0x31, 0xE0])))
+    parsed = codec.parse(raw_response)
+    assert parsed.is_negative is True
+    assert parsed.negative_code == 0x33
