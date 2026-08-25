@@ -79,6 +79,12 @@ sao confirmados como os valores reais usados pelos modulos do Astra G. So
 da para confirmar isso com uma captura real do barramento, quando o cabo
 fisico estiver disponivel -- o painel de trafego (sniffer) desta janela
 mostra exatamente os bytes trocados, o que ajuda nessa captura.
+
+`security_access.available_algorithms()` traz 6 candidatos prontos para
+testar contra um seed/key real quando o cabo chegar. O mais promissor e o
+`gm_algorithm_b_corsa_c`: um algoritmo GM real e especifico, documentado
+publicamente como usado por uma ECU Corsa C/Barina XC (GM-Europa, mesma
+geracao de plataforma do Astra G) -- comece por ele antes dos outros.
 """.strip()
 
 
