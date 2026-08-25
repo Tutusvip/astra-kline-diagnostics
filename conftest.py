@@ -36,4 +36,6 @@ def _reset_app_state(request):
         box.configure(state="normal")
         box.delete("1.0", "end")
         box.configure(state="disabled")
+    for row in app_instance.dtc_table.get_children():
+        app_instance.dtc_table.delete(row)
     yield

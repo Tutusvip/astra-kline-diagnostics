@@ -39,7 +39,7 @@ def test_connect_worker_uses_correct_module_address(app):
     assert "alarme" in output_text
 
 
-def test_read_dtcs_worker_reports_fake_dtc(app):
+def test_read_dtcs_worker_populates_dtc_table(app):
     app.sim_var.set(True)
     app.module_var.set("motor")
     app._connect_worker()
@@ -49,11 +49,14 @@ def test_read_dtcs_worker_reports_fake_dtc(app):
     app._read_dtcs_worker()
     app._poll_queues()
 
+    rows = app.dtc_table.get_children()
+    assert len(rows) == 1
+    assert app.dtc_table.item(rows[0], "values") == ("P0300", "0x08")
     output_text = app.output_box.get("1.0", "end")
-    assert "P0300" in output_text
+    assert "1 DTC" in output_text
 
 
-def test_clear_then_read_dtcs_worker_reports_no_dtcs(app):
+def test_clear_then_read_dtcs_worker_empties_dtc_table(app):
     app.sim_var.set(True)
     app.module_var.set("motor")
     app._connect_worker()
@@ -65,8 +68,22 @@ def test_clear_then_read_dtcs_worker_reports_no_dtcs(app):
     app._read_dtcs_worker()
     app._poll_queues()
 
+    assert app.dtc_table.get_children() == ()
     output_text = app.output_box.get("1.0", "end")
     assert "Nenhum DTC encontrado" in output_text
+
+
+def test_toggle_traffic_hides_and_shows_traffic_frame(app):
+    assert app.show_traffic_var.get() is True
+    assert app.traffic_frame.winfo_manager() == "pack"
+
+    app.show_traffic_var.set(False)
+    app._on_toggle_traffic()
+    assert app.traffic_frame.winfo_manager() == ""
+
+    app.show_traffic_var.set(True)
+    app._on_toggle_traffic()
+    assert app.traffic_frame.winfo_manager() == "pack"
 
 
 def test_pair_worker_reports_success(app):

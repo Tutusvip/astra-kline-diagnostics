@@ -5,6 +5,7 @@ Conecta, alterna entre modulos e mostra o trafego TX/RX em tempo real.
 
 import queue
 import threading
+from tkinter import ttk
 
 import customtkinter as ctk
 
@@ -29,6 +30,7 @@ class AstraApp(ctk.CTk):
         self._codec = None
         self._traffic_queue: queue.Queue[str] = queue.Queue()
         self._output_queue: queue.Queue[str] = queue.Queue()
+        self._dtc_queue: queue.Queue[list] = queue.Queue()
 
         self._build_widgets()
         self._poll_job = self.after(100, self._poll_queues)
@@ -67,6 +69,14 @@ class AstraApp(ctk.CTk):
             conn_frame, text="Referencia", command=self._on_reference_clicked, fg_color="gray30"
         ).pack(side="right", padx=5)
 
+        self.show_traffic_var = ctk.BooleanVar(value=True)
+        ctk.CTkCheckBox(
+            conn_frame,
+            text="Mostrar trafego (sniffer)",
+            variable=self.show_traffic_var,
+            command=self._on_toggle_traffic,
+        ).pack(side="right", padx=5)
+
         actions_frame = ctk.CTkFrame(self)
         actions_frame.pack(fill="x", padx=10, pady=(0, 10))
         self.action_buttons: list[ctk.CTkButton] = []
@@ -82,20 +92,55 @@ class AstraApp(ctk.CTk):
             button.pack(side="left", padx=5)
             self.action_buttons.append(button)
 
-        body = ctk.CTkFrame(self)
-        body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        dtc_frame = ctk.CTkFrame(self)
+        dtc_frame.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(dtc_frame, text="DTCs (codigos de falha)").pack(anchor="w", padx=5)
+        self._setup_dtc_table_style()
+        self.dtc_table = ttk.Treeview(
+            dtc_frame, columns=("code", "status"), show="headings", height=4, style="Astra.Treeview"
+        )
+        self.dtc_table.heading("code", text="Codigo")
+        self.dtc_table.heading("status", text="Status")
+        self.dtc_table.column("code", width=120, anchor="w")
+        self.dtc_table.column("status", width=120, anchor="w")
+        self.dtc_table.pack(fill="x", padx=5, pady=(0, 5))
 
-        output_frame = ctk.CTkFrame(body)
+        self.body_frame = ctk.CTkFrame(self)
+        self.body_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+        output_frame = ctk.CTkFrame(self.body_frame)
         output_frame.pack(side="left", fill="both", expand=True, padx=(0, 5))
         ctk.CTkLabel(output_frame, text="Resultados").pack(anchor="w")
         self.output_box = ctk.CTkTextbox(output_frame, state="disabled")
         self.output_box.pack(fill="both", expand=True)
 
-        traffic_frame = ctk.CTkFrame(body)
-        traffic_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
-        ctk.CTkLabel(traffic_frame, text="Trafego (sniffer)").pack(anchor="w")
-        self.traffic_box = ctk.CTkTextbox(traffic_frame, state="disabled")
+        self.traffic_frame = ctk.CTkFrame(self.body_frame)
+        ctk.CTkLabel(self.traffic_frame, text="Trafego (sniffer)").pack(anchor="w")
+        self.traffic_box = ctk.CTkTextbox(self.traffic_frame, state="disabled")
         self.traffic_box.pack(fill="both", expand=True)
+        self.traffic_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
+
+    def _setup_dtc_table_style(self) -> None:
+        # ttk.Treeview nao segue o tema escuro do customtkinter por padrao --
+        # aplica cores compativeis manualmente para nao destoar do resto da janela.
+        style = ttk.Style()
+        style.theme_use("default")
+        style.configure(
+            "Astra.Treeview",
+            background="#2b2b2b",
+            fieldbackground="#2b2b2b",
+            foreground="white",
+            borderwidth=0,
+            rowheight=24,
+        )
+        style.configure("Astra.Treeview.Heading", background="#1f6aa5", foreground="white")
+        style.map("Astra.Treeview", background=[("selected", "#1f6aa5")])
+
+    def _on_toggle_traffic(self) -> None:
+        if self.show_traffic_var.get():
+            self.traffic_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
+        else:
+            self.traffic_frame.pack_forget()
 
     # ---- filas / thread principal ----
 
@@ -104,7 +149,15 @@ class AstraApp(ctk.CTk):
             self._append_text(self.traffic_box, self._traffic_queue.get_nowait())
         while not self._output_queue.empty():
             self._append_text(self.output_box, self._output_queue.get_nowait())
+        while not self._dtc_queue.empty():
+            self._populate_dtc_table(self._dtc_queue.get_nowait())
         self._poll_job = self.after(100, self._poll_queues)
+
+    def _populate_dtc_table(self, dtcs: list) -> None:
+        for row in self.dtc_table.get_children():
+            self.dtc_table.delete(row)
+        for dtc in dtcs:
+            self.dtc_table.insert("", "end", values=(dtc.code, f"0x{dtc.status:02X}"))
 
     def _append_text(self, box: ctk.CTkTextbox, line: str) -> None:
         box.configure(state="normal")
@@ -188,9 +241,9 @@ class AstraApp(ctk.CTk):
     def _read_dtcs_worker(self) -> None:
         try:
             dtcs = services.read_dtcs(self._transport, self._codec)
+            self._dtc_queue.put(dtcs)
             if dtcs:
-                for dtc in dtcs:
-                    self._output_queue.put(f"[+] DTC: {dtc.code} (status 0x{dtc.status:02X})")
+                self._output_queue.put(f"[+] {len(dtcs)} DTC(s) encontrado(s) -- ver tabela acima.")
             else:
                 self._output_queue.put("[+] Nenhum DTC encontrado.")
         except Exception as err:
@@ -202,6 +255,7 @@ class AstraApp(ctk.CTk):
     def _clear_dtcs_worker(self) -> None:
         try:
             services.clear_dtcs(self._transport, self._codec)
+            self._dtc_queue.put([])
             self._output_queue.put("[+] DTCs limpos com sucesso.")
         except Exception as err:
             self._output_queue.put(f"[-] Erro ao limpar DTCs: {err}")
