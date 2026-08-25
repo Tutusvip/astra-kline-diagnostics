@@ -1381,3 +1381,84 @@ Expected: PASS (todos os testes das Tasks 1-7, inalterados)
 git add main.py docs/fase1-core-protocolo.md
 git commit -m "feat: CLI de diagnostico, documentacao da fase 1 e remocao do script antigo"
 ```
+
+---
+
+### Task 9: Dockerfile + docker-compose para dev/testes
+
+**Files:**
+- Create: `docker/Dockerfile`
+- Create: `docker-compose.yml`
+- Modify: `docs/fase1-core-protocolo.md`
+
+**Interfaces:**
+- Consumes: `requirements.txt` (Task 1), `main.py` (Task 8), suíte `pytest` (Tasks 1-7).
+- Produces: imagem Docker `astra` capaz de rodar `pytest -v` e `python main.py --sim ...` sem instalar nada localmente. Não cobre o modo `--port` (hardware real) — isso continua exigindo execução fora do container (ver nota na documentação).
+
+- [ ] **Step 1: Criar `docker/Dockerfile`**
+
+```dockerfile
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+CMD ["pytest", "-v"]
+```
+
+- [ ] **Step 2: Criar `docker-compose.yml`**
+
+```yaml
+services:
+  astra:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    volumes:
+      - .:/app
+    working_dir: /app
+```
+
+- [ ] **Step 3: Rodar a suíte de testes dentro do container**
+
+Run: `docker compose run --rm astra pytest -v`
+Expected: PASS (todos os testes das Tasks 1-7, mesmos resultados que rodando localmente)
+
+- [ ] **Step 4: Rodar a CLI em modo simulado dentro do container**
+
+Run: `docker compose run --rm astra python main.py --sim --module motor`
+Expected: mesma saída do Step 3 da Task 8 (protocolo KWP2000 detectado, `ASTRA-SIM-ECU`, 1 DTC `P0300`)
+
+- [ ] **Step 5: Documentar o uso do Docker em `docs/fase1-core-protocolo.md`**
+
+Adicionar a seguinte seção, logo antes de "## Próximos passos":
+
+```markdown
+## Rodando via Docker (opcional)
+
+Para não precisar instalar Python/pyserial localmente, o modo `--sim` e
+os testes automatizados também rodam em um container:
+
+```bash
+docker compose build
+docker compose run --rm astra pytest -v
+docker compose run --rm astra python main.py --sim --module motor
+```
+
+**Isso não cobre o modo com o cabo real (`--port COM3`).** Passar uma
+porta serial USB para dentro de um container no Windows exige passos
+extras (ex.: `usbipd` + WSL2) que não valem a pena enquanto estamos sem
+o cabo. Quando o cabo chegar, rode `main.py --port COM3 ...` direto no
+host, fora do Docker.
+```
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add docker/Dockerfile docker-compose.yml docs/fase1-core-protocolo.md
+git commit -m "feat: dockerfile e docker-compose para rodar testes e CLI simulada"
+```
