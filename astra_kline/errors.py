@@ -31,3 +31,21 @@ class NegativeResponseError(KLineError):
 
 class ProtocolInitError(KLineError):
     """Falha durante o 5-baud init ou o handshake de KeyBytes."""
+
+
+class SecurityAccessDeniedError(KLineError):
+    """Chave incorreta enviada no Security Access (negative response 0x35)."""
+
+    def __init__(self, code: int = 0x35):
+        self.code = code
+        super().__init__(f"Security Access negado (chave invalida), codigo: 0x{code:02X}")
+
+
+class SecurityAccessLockedError(KLineError):
+    """Modulo bloqueado por excesso de tentativas de Security Access (negative response 0x36)."""
+
+    def __init__(self, code: int = 0x36):
+        self.code = code
+        super().__init__(
+            f"Modulo bloqueado por excesso de tentativas de Security Access, codigo: 0x{code:02X}"
+        )
