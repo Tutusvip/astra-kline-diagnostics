@@ -39,6 +39,28 @@ recorrente `after(100, _poll_queues)` nao era cancelado ao fechar a janela, o qu
 causava instabilidade ao abrir/fechar a janela varias vezes no mesmo processo. Isso foi
 corrigido em `AstraApp.destroy()`.
 
+## Gerando um executavel portatil (.exe)
+
+Para usar em outro computador Windows sem instalar Python nem dependencias:
+
+```powershell
+pip install -r requirements-dev.txt
+.\build_exe.ps1
+```
+
+Isso gera `dist\AstraKLineDiagnostics.exe` (~14MB, arquivo unico). Basta copiar esse
+arquivo para outro computador Windows e dar duplo-clique -- nao precisa de Python,
+pip, nem nenhuma das dependencias instaladas na maquina de destino.
+
+**Limitacoes do executavel:**
+
+- E especifico para Windows (nao roda em Linux/Mac sem gerar um build separado la).
+- O modo `--sim` funciona sem nenhum requisito extra. O modo com cabo real precisa
+  que o driver do FTDI FT232RL (VCP) esteja instalado na maquina de destino -- o
+  Windows normalmente instala isso sozinho ao conectar o cabo pela primeira vez.
+- Cada vez que o codigo da GUI mudar, e preciso rodar `build_exe.ps1` de novo para
+  gerar um `.exe` atualizado -- ele nao se atualiza sozinho.
+
 ## Proximos passos
 
 Nenhuma fase adicional foi planejada. Quando o cabo fisico chegar, os proximos passos
