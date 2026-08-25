@@ -1,0 +1,60 @@
+"""
+CLI de diagnóstico da Linha K do Astra G. Roda tanto contra o cabo real
+quanto contra um módulo simulado (--sim), útil enquanto o cabo físico
+não está disponível.
+"""
+
+import argparse
+
+from astra_kline import protocol, services
+from astra_kline.ecu_sim import SimulatedECU
+from astra_kline.framing import KWP2000Frame
+from astra_kline.transport import RealSerialTransport, SimulatedTransport
+
+MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
+
+
+def build_transport(args):
+    if args.sim:
+        target_address = MODULE_ADDRESSES[args.module]
+        codec = KWP2000Frame(target_address=target_address)
+        ecu = SimulatedECU(codec=codec, kb1=0x6B, kb2=0x8F, target_address=target_address)
+        transport = SimulatedTransport(ecu)
+    else:
+        transport = RealSerialTransport(port=args.port)
+    transport.open()
+    return transport
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Astra G K-Line Diagnostics CLI")
+    parser.add_argument("--sim", action="store_true", help="Usa transporte simulado (sem cabo fisico)")
+    parser.add_argument("--port", default="COM3", help="Porta serial do cabo (ex: COM3)")
+    parser.add_argument("--module", default="motor", choices=list(MODULE_ADDRESSES.keys()))
+    args = parser.parse_args()
+
+    target_address = MODULE_ADDRESSES[args.module]
+    transport = build_transport(args)
+
+    print(f"[*] Conectando ao modulo '{args.module}' (endereco 0x{target_address:02X})...")
+    info = protocol.slow_5baud_init(transport, target_address=target_address)
+    print(f"[+] Protocolo detectado: {info.kind.value} (KB1=0x{info.kb1:02X}, KB2=0x{info.kb2:02X})")
+
+    codec = protocol.make_codec(info, target_address=target_address)
+
+    ecu_id = services.read_ecu_id(transport, codec)
+    print(f"[+] Identificacao do modulo: {ecu_id}")
+
+    dtcs = services.read_dtcs(transport, codec)
+    if dtcs:
+        print(f"[+] {len(dtcs)} DTC(s) encontrado(s):")
+        for dtc in dtcs:
+            print(f"    - {dtc.code} (status 0x{dtc.status:02X})")
+    else:
+        print("[+] Nenhum DTC encontrado.")
+
+    transport.close()
+
+
+if __name__ == "__main__":
+    main()
