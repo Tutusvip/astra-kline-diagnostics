@@ -17,11 +17,55 @@ usados pelos módulos do Astra G.** São placeholders que existem apenas para ex
 o fluxo de ponta a ponta contra a ECU simulada. Quando o cabo físico chegar:
 
 1. Capturar o handshake real de Security Access do módulo de alarme (Pino 8) com um
-   sniffer (o próprio `SimulatedTransport`/`RealSerialTransport` já loga TX/RX em hex).
-2. Implementar uma nova classe `SeedKeyAlgorithm` com o algoritmo real observado.
+   sniffer (o próprio `SimulatedTransport`/`RealSerialTransport` já loga TX/RX em hex,
+   e a GUI da Fase 3 mostra o seed/key em tempo real no painel de resultados).
+2. Testar os candidatos já disponíveis em `security_access.available_algorithms()`
+   contra o seed/key real capturado, antes de implementar algo novo do zero.
 3. Descobrir o ID real da rotina de pareamento (ou o serviço correto, se não for
    `0x31`) a partir de capturas com uma ferramenta original (ex.: OP-COM) ou por
    engenharia reversa do firmware.
+
+### Candidatos de algoritmo (pesquisa em projetos open-source)
+
+`security_access.py` inclui, além do `XorSeedKeyAlgorithm` original, mais quatro
+implementações (`RotateLeftSeedKeyAlgorithm`, `RotateRightSeedKeyAlgorithm`,
+`ByteSwapSeedKeyAlgorithm`, `AddConstantSeedKeyAlgorithm`) e uma função
+`available_algorithms()` que lista todos prontos para uso. Elas foram adicionadas com
+base em pesquisa nos blocos de construção documentados pela comunidade para a família
+de algoritmos seed/key da GM (ex.: o projeto
+[gm-2byte-calculator](https://github.com/ScoobyPippen/gm-2byte-calculator)), já que a
+Opel era parte da GM na época do Astra G (2001):
+
+- **`XorSeedKeyAlgorithm(0xFF)`** — com esse valor, equivale a um NOT bit a bit do
+  seed inteiro, o mesmo que o "Algoritmo 0" documentado nessa família — o mais simples
+  dos algoritmos conhecidos, e por isso o candidato inicial mais plausível.
+- Os demais (rotação de bits, byte-swap, soma de constante) são os outros blocos de
+  construção comuns nessa família — nenhum foi validado, servem como próximos
+  candidatos a testar em ordem quando tivermos um par seed/key real capturado do
+  veículo.
+
+**Nenhum desses algoritmos foi confirmado contra hardware real.** São hipóteses
+informadas por pesquisa, não certezas — o único jeito de confirmar é comparando a
+saída de cada um contra uma captura real de seed/key do módulo de alarme do Astra.
+
+### Outro ponto de atenção descoberto na pesquisa (sem correção de código possível ainda)
+
+A regra de detecção de protocolo da Fase 1 (`protocol.detect_protocol`: KeyBytes
+iguais → KW82) provavelmente está errada. A documentação do
+[freediag](https://github.com/fenugrec/freediag/blob/master/scantool/diag_l2_iso9141.c)
+mostra que pares de KeyBytes iguais (`0x08 0x08` ou `0x94 0x94`) são o padrão **normal**
+em veículos ISO9141-2/KWP2000 compatíveis — não um sinal especial de "KW82". Isso só
+pode ser corrigido com uma captura real dos KeyBytes retornados pelos módulos do Astra.
+
+Também vale registrar um risco de hardware pendente de validação: a documentação do
+freediag sobre cabos "burros" baseados em FTDI
+([dumb_interfaces.txt](https://github.com/fenugrec/freediag/blob/master/doc/dumb_interfaces.txt))
+alerta que abrir a porta serial literalmente a 5 baud (como `RealSerialTransport.
+send_wakeup_byte` faz hoje) costuma não funcionar em adaptadores USB-serial — o baud
+rate é baixo demais para a maioria dos drivers aceitarem. Ferramentas reais como o
+freediag bit-bangam o sinal manualmente (via toggle de RTS/DTR com temporização
+precisa) em vez de confiar no gerador de baud da UART. Isso só pode ser confirmado
+(e corrigido, se necessário) quando o cabo físico chegar.
 
 ## Como rodar os testes
 

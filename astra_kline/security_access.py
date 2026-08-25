@@ -23,13 +23,94 @@ class SeedKeyAlgorithm(ABC):
 
 
 class XorSeedKeyAlgorithm(SeedKeyAlgorithm):
-    """PLACEHOLDER: XOR do seed com uma constante. Nao e o algoritmo real do Astra/Opel."""
+    """
+    PLACEHOLDER: XOR do seed com uma constante, byte a byte. Com xor_value=0xFF isso
+    equivale a um NOT bit a bit do seed inteiro -- o mesmo que o "Algoritmo 0"
+    documentado na familia de algoritmos seed/key da GM (ver projetos de comunidade
+    como gm-2byte-calculator). Nao ha garantia de que seja o algoritmo real do Astro/Opel.
+    """
 
     def __init__(self, xor_value: int = 0xFF):
         self.xor_value = xor_value
 
     def compute_key(self, seed: bytes) -> bytes:
         return bytes(b ^ self.xor_value for b in seed)
+
+
+def _seed_to_int(seed: bytes) -> tuple[int, int]:
+    return int.from_bytes(seed, "big"), len(seed) * 8
+
+
+def _int_to_bytes(value: int, num_bytes: int) -> bytes:
+    return (value & ((1 << (num_bytes * 8)) - 1)).to_bytes(num_bytes, "big")
+
+
+class RotateLeftSeedKeyAlgorithm(SeedKeyAlgorithm):
+    """
+    PLACEHOLDER: rotaciona os bits do seed (tratado como inteiro big-endian) para a
+    esquerda. Rotacao de bits e um dos blocos de construcao documentados na familia de
+    algoritmos seed/key da GM -- o numero exato de bits usado pelos modulos do Astra e
+    desconhecido ate termos uma captura real do handshake 0x27.
+    """
+
+    def __init__(self, bits: int):
+        self.bits = bits
+
+    def compute_key(self, seed: bytes) -> bytes:
+        value, width = _seed_to_int(seed)
+        bits = self.bits % width
+        mask = (1 << width) - 1
+        rotated = ((value << bits) | (value >> (width - bits))) & mask
+        return _int_to_bytes(rotated, len(seed))
+
+
+class RotateRightSeedKeyAlgorithm(SeedKeyAlgorithm):
+    """PLACEHOLDER: mesma ideia do RotateLeftSeedKeyAlgorithm, rotacionando para a direita."""
+
+    def __init__(self, bits: int):
+        self.bits = bits
+
+    def compute_key(self, seed: bytes) -> bytes:
+        value, width = _seed_to_int(seed)
+        bits = self.bits % width
+        mask = (1 << width) - 1
+        rotated = ((value >> bits) | (value << (width - bits))) & mask
+        return _int_to_bytes(rotated, len(seed))
+
+
+class ByteSwapSeedKeyAlgorithm(SeedKeyAlgorithm):
+    """PLACEHOLDER: inverte a ordem dos bytes do seed (ex.: 0x12 0x34 -> 0x34 0x12)."""
+
+    def compute_key(self, seed: bytes) -> bytes:
+        return bytes(reversed(seed))
+
+
+class AddConstantSeedKeyAlgorithm(SeedKeyAlgorithm):
+    """PLACEHOLDER: soma uma constante ao seed (tratado como inteiro), com wrap-around."""
+
+    def __init__(self, constant: int):
+        self.constant = constant
+
+    def compute_key(self, seed: bytes) -> bytes:
+        value, width = _seed_to_int(seed)
+        result = (value + self.constant) & ((1 << width) - 1)
+        return _int_to_bytes(result, len(seed))
+
+
+def available_algorithms() -> dict[str, SeedKeyAlgorithm]:
+    """
+    Candidatos de algoritmo prontos para testar quando o cabo fisico chegar
+    (via captura real de seed/key). Nenhum foi validado contra hardware --
+    sao blocos de construcao documentados na familia de algoritmos GM, nao
+    garantias de que algum deles seja o algoritmo real do Astra/Opel.
+    """
+    return {
+        "xor_0xFF": XorSeedKeyAlgorithm(0xFF),
+        "rotate_left_4": RotateLeftSeedKeyAlgorithm(4),
+        "rotate_right_4": RotateRightSeedKeyAlgorithm(4),
+        "byte_swap": ByteSwapSeedKeyAlgorithm(),
+        "add_constant_0x1234": AddConstantSeedKeyAlgorithm(0x1234),
+    }
 
 
 def request_seed(transport, codec: FrameCodec, subfunction: int = 0x01) -> bytes:
