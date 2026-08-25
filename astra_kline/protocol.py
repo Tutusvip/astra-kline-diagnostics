@@ -3,6 +3,7 @@ Inicialização (5-baud init), detecção de protocolo e tratamento robusto
 de eco half-duplex para envio/recepção de frames na Linha K.
 """
 
+import time
 from dataclasses import dataclass
 from enum import Enum
 
@@ -14,6 +15,12 @@ from astra_kline.errors import (
     ProtocolInitError,
 )
 from astra_kline.framing import FrameCodec, KW82Frame, KWP2000Frame, ParsedFrame
+
+# Codigos de resposta negativa que NAO sao falhas reais, e sim sinais de
+# "tente de novo" / "aguarde" (ISO 14230-3). Tratar esses como erro fatal
+# quebraria interacoes legitimas com modulos reais que os usam sob carga.
+NRC_BUSY_REPEAT_REQUEST = 0x21
+NRC_RESPONSE_PENDING = 0x78
 
 
 class ProtocolKind(Enum):
@@ -71,23 +78,57 @@ def make_codec(info: ProtocolInfo, target_address: int) -> FrameCodec:
     return KWP2000Frame(target_address=target_address)
 
 
-def send_and_receive(transport, codec: FrameCodec, payload: bytes) -> ParsedFrame:
+def send_and_receive(
+    transport,
+    codec: FrameCodec,
+    payload: bytes,
+    max_busy_retries: int = 3,
+    max_pending_waits: int = 5,
+) -> ParsedFrame:
     """
     Envia um frame e trata o eco half-duplex: primeiro drena e valida o
     eco do que foi enviado, depois lê a resposta real do módulo.
+
+    Duas respostas negativas recebem tratamento especial em vez de virar
+    erro na hora (baseado em como o freediag trata KWP2000 de verdade):
+    - NRC_BUSY_REPEAT_REQUEST (0x21): reenvia a mensagem inteira do zero,
+      até `max_busy_retries` vezes.
+    - NRC_RESPONSE_PENDING (0x78): não reenvia nada, só continua lendo
+      outra resposta (o módulo avisou que ainda está processando), até
+      `max_pending_waits` vezes.
     """
-    frame = codec.build(payload)
-    transport.write(frame)
+    for busy_attempt in range(max_busy_retries + 1):
+        frame = codec.build(payload)
+        transport.write(frame)
 
-    echo = transport.read(len(frame), timeout=timing.P4_MAX)
-    if echo != frame:
-        raise EchoMismatchError(expected=frame, received=echo)
+        echo = transport.read(len(frame), timeout=timing.P4_MAX)
+        if echo != frame:
+            raise EchoMismatchError(expected=frame, received=echo)
 
-    raw_response = codec.read_response(transport, timeout=timing.P2_MAX)
-    if not raw_response:
-        raise KLineTimeoutError("Nenhuma resposta recebida do modulo dentro do tempo esperado (P2).")
+        for _pending_attempt in range(max_pending_waits + 1):
+            raw_response = codec.read_response(transport, timeout=timing.P2_MAX)
+            if not raw_response:
+                raise KLineTimeoutError(
+                    "Nenhuma resposta recebida do modulo dentro do tempo esperado (P2)."
+                )
 
-    parsed = codec.parse(raw_response)
-    if parsed.is_negative:
-        raise NegativeResponseError(parsed.negative_code or 0)
-    return parsed
+            parsed = codec.parse(raw_response)
+            if not parsed.is_negative:
+                return parsed
+
+            code = parsed.negative_code or 0
+            if code == NRC_RESPONSE_PENDING:
+                continue  # le outra resposta, sem reenviar a mensagem
+            if code == NRC_BUSY_REPEAT_REQUEST:
+                break  # sai do loop de pending, cai no proximo reenvio (busy_attempt)
+            raise NegativeResponseError(code)
+        else:
+            # esgotou max_pending_waits sem resposta definitiva
+            raise KLineTimeoutError(
+                "Modulo continuou respondendo 'response pending' (0x78) alem do limite de tentativas."
+            )
+
+        if busy_attempt < max_busy_retries:
+            time.sleep(timing.P3_MIN)
+
+    raise NegativeResponseError(NRC_BUSY_REPEAT_REQUEST)
