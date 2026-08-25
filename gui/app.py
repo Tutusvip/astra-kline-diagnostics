@@ -24,7 +24,7 @@ class AstraApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("Astra G K-Line Diagnostics")
-        self.geometry("900x600")
+        self.geometry("1000x650")
 
         self._transport = None
         self._codec = None
@@ -69,17 +69,17 @@ class AstraApp(ctk.CTk):
             conn_frame, text="Referencia", command=self._on_reference_clicked, fg_color="gray30"
         ).pack(side="right", padx=5)
 
-        self.show_traffic_var = ctk.BooleanVar(value=True)
-        ctk.CTkCheckBox(
-            conn_frame,
-            text="Mostrar trafego (sniffer)",
-            variable=self.show_traffic_var,
-            command=self._on_toggle_traffic,
-        ).pack(side="right", padx=5)
-
         actions_frame = ctk.CTkFrame(self)
         actions_frame.pack(fill="x", padx=10, pady=(0, 10))
         self.action_buttons: list[ctk.CTkButton] = []
+
+        self.show_traffic_var = ctk.BooleanVar(value=True)
+        ctk.CTkCheckBox(
+            actions_frame,
+            text="Mostrar sniffer",
+            variable=self.show_traffic_var,
+            command=self._on_toggle_traffic,
+        ).pack(side="right", padx=5)
 
         actions = [
             ("Ler ECU ID", self._on_read_ecu_id_clicked),
