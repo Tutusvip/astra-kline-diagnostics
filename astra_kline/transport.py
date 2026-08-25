@@ -15,7 +15,10 @@ class TransportNotOpenError(RuntimeError):
     """A porta/transporte não foi aberta antes do uso."""
 
 
-BAUD_5_BIT_PERIOD_SECONDS = 1.0 / 5  # 200ms por bit a 5 baud
+# 198ms (nao 200ms exatos) por bit a 5 baud -- mesmo valor usado pelo freediag
+# (BPS_PERIOD em dumb_slowinit()), uma pequena compensacao empirica pelo overhead
+# de latencia de adaptadores USB-serial.
+BAUD_5_BIT_PERIOD_SECONDS = 0.198
 
 
 def _uart_frame_levels(byte_value: int) -> list[bool]:
@@ -31,6 +34,28 @@ def _uart_frame_levels(byte_value: int) -> list[bool]:
     levels.extend(bool((byte_value >> i) & 1) for i in range(8))  # dados, LSB first
     levels.append(True)  # stop bit
     return levels
+
+
+def _merge_consecutive_levels(levels: list[bool]) -> list[tuple[bool, int]]:
+    """
+    Agrupa niveis consecutivos iguais em pares (nivel, quantidade de bits), na
+    mesma tecnica usada pelo freediag: em vez de reafirmar break_condition a
+    cada bit (mesmo quando o nivel nao muda), so alterna a linha quando o
+    nivel realmente muda e dorme a duracao total do grupo de uma vez -- menos
+    chamadas redundantes, menos chance de jitter acumulado.
+    """
+    if not levels:
+        return []
+    groups: list[tuple[bool, int]] = []
+    current_level, count = levels[0], 1
+    for level in levels[1:]:
+        if level == current_level:
+            count += 1
+        else:
+            groups.append((current_level, count))
+            current_level, count = level, 1
+    groups.append((current_level, count))
+    return groups
 
 
 class ITransport(ABC):
@@ -71,6 +96,10 @@ class RealSerialTransport(ITransport):
             stopbits=serial.STOPBITS_ONE,
             timeout=2.0,
         )
+        # DTR alto / RTS baixo: convencao usada por ferramentas K-Line reais (ex.
+        # freediag) para cabos "burros" que tiram alimentacao dessas linhas.
+        self._ser.dtr = True
+        self._ser.rts = False
         self._ser.reset_input_buffer()
         self._ser.reset_output_buffer()
 
@@ -113,10 +142,12 @@ class RealSerialTransport(ITransport):
             parity=serial.PARITY_NONE,
             stopbits=serial.STOPBITS_ONE,
         )
+        wakeup_ser.dtr = True
+        wakeup_ser.rts = False
         try:
-            for level_high in _uart_frame_levels(address):
+            for level_high, bit_count in _merge_consecutive_levels(_uart_frame_levels(address)):
                 wakeup_ser.break_condition = not level_high
-                time.sleep(BAUD_5_BIT_PERIOD_SECONDS)
+                time.sleep(BAUD_5_BIT_PERIOD_SECONDS * bit_count)
             wakeup_ser.break_condition = False
         finally:
             wakeup_ser.close()
