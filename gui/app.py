@@ -103,7 +103,7 @@ class AstraApp(ctk.CTk):
             ("Ler ECU ID", self._on_read_ecu_id_clicked),
             ("Ler DTCs", self._on_read_dtcs_clicked),
             ("Limpar DTCs", self._on_clear_dtcs_clicked),
-            ("Pareamento", self._on_pair_clicked),
+            ("Parear Chave", self._on_pair_clicked),
         ]
         for label, handler in actions:
             button = ctk.CTkButton(actions_frame, text=label, command=handler, state="disabled")
@@ -145,20 +145,30 @@ class AstraApp(ctk.CTk):
         self.traffic_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
 
     def _setup_dtc_table_style(self) -> None:
-        # ttk.Treeview nao segue o tema escuro do customtkinter por padrao --
-        # aplica cores compativeis manualmente para nao destoar do resto da janela.
+        # ttk.Treeview nao segue o tema escuro do customtkinter por padrao. Os
+        # valores abaixo (fundo #1D1E1E, texto #DCE4EE, fonte Roboto 13, azul
+        # #1F6AA5) sao os MESMOS valores exatos do tema "blue" dark do
+        # customtkinter (CTkTextbox.fg_color/text_color e CTkButton.fg_color),
+        # para a tabela nao destoar visualmente dos outros paineis da janela.
         style = ttk.Style()
         style.theme_use("default")
+        table_font = ("Roboto", 13)
         style.configure(
             "Astra.Treeview",
-            background="#2b2b2b",
-            fieldbackground="#2b2b2b",
-            foreground="white",
+            background="#1D1E1E",
+            fieldbackground="#1D1E1E",
+            foreground="#DCE4EE",
             borderwidth=0,
-            rowheight=24,
+            rowheight=26,
+            font=table_font,
         )
-        style.configure("Astra.Treeview.Heading", background="#1f6aa5", foreground="white")
-        style.map("Astra.Treeview", background=[("selected", "#1f6aa5")])
+        style.configure(
+            "Astra.Treeview.Heading",
+            background="#1F6AA5",
+            foreground="#DCE4EE",
+            font=table_font,
+        )
+        style.map("Astra.Treeview", background=[("selected", "#1F6AA5")])
 
     def _on_vehicle_changed(self, _selected_vehicle: str | None = None) -> None:
         profile = get_profile(self.vehicle_var.get())
