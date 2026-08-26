@@ -11,6 +11,8 @@ python -m PyInstaller `
     --name AstraKLineDiagnostics `
     --onefile `
     --windowed `
+    --icon gui\assets\icon.ico `
+    --add-data "gui\assets;gui\assets" `
     --collect-data customtkinter `
     --noconfirm `
     gui_main.py

@@ -4,8 +4,10 @@ Conecta, alterna entre modulos e mostra o trafego TX/RX em tempo real.
 """
 
 import queue
+import sys
 import threading
 import time
+from pathlib import Path
 from tkinter import ttk
 
 import customtkinter as ctk
@@ -27,11 +29,28 @@ from gui.reference import open_reference_window
 KEEPALIVE_IDLE_SECONDS = 3.0
 
 
+def icon_path() -> str:
+    """
+    Caminho do icone da janela, tanto rodando de codigo-fonte quanto
+    empacotado pelo PyInstaller (onde os arquivos ficam extraidos em
+    sys._MEIPASS, preservando a mesma estrutura gui/assets/ configurada
+    via --add-data em build_exe.ps1).
+    """
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        return str(Path(base) / "gui" / "assets" / "icon.ico")
+    return str(Path(__file__).parent / "assets" / "icon.ico")
+
+
 class AstraApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("Astra G K-Line Diagnostics")
         self.geometry("1000x650")
+        try:
+            self.iconbitmap(icon_path())
+        except Exception:
+            pass  # sem icone customizado nao deve impedir a janela de abrir
 
         self._transport = None
         self._codec = None
