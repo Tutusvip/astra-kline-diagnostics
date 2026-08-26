@@ -13,6 +13,7 @@ from tkinter import ttk
 import customtkinter as ctk
 
 from astra_kline import protocol, remote_pairing, security_access, services
+from astra_kline.dtc_descriptions import describe_dtc
 from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
 from astra_kline.logging_transport import LoggingTransport
@@ -140,12 +141,14 @@ class AstraApp(ctk.CTk):
         ctk.CTkLabel(dtc_frame, text="DTCs (codigos de falha)").pack(anchor="w", padx=5)
         self._setup_dtc_table_style()
         self.dtc_table = ttk.Treeview(
-            dtc_frame, columns=("code", "status"), show="headings", height=4, style="Astra.Treeview"
+            dtc_frame, columns=("code", "status", "description"), show="headings", height=4, style="Astra.Treeview"
         )
         self.dtc_table.heading("code", text="Codigo")
         self.dtc_table.heading("status", text="Status")
-        self.dtc_table.column("code", width=120, anchor="w")
-        self.dtc_table.column("status", width=120, anchor="w")
+        self.dtc_table.heading("description", text="Descricao")
+        self.dtc_table.column("code", width=100, anchor="w")
+        self.dtc_table.column("status", width=100, anchor="w")
+        self.dtc_table.column("description", width=500, anchor="w")
         self.dtc_table.pack(fill="x", padx=5, pady=(0, 5))
 
         self.body_frame = ctk.CTkFrame(self)
@@ -233,7 +236,7 @@ class AstraApp(ctk.CTk):
         for row in self.dtc_table.get_children():
             self.dtc_table.delete(row)
         for dtc in dtcs:
-            self.dtc_table.insert("", "end", values=(dtc.code, f"0x{dtc.status:02X}"))
+            self.dtc_table.insert("", "end", values=(dtc.code, f"0x{dtc.status:02X}", describe_dtc(dtc.code)))
 
     def _append_text(self, box: ctk.CTkTextbox, line: str) -> None:
         box.configure(state="normal")

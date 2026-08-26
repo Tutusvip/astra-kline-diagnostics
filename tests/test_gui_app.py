@@ -62,7 +62,11 @@ def test_read_dtcs_worker_populates_dtc_table(app):
 
     rows = app.dtc_table.get_children()
     assert len(rows) == 1
-    assert app.dtc_table.item(rows[0], "values") == ("P0300", "0x08")
+    assert app.dtc_table.item(rows[0], "values") == (
+        "P0300",
+        "0x08",
+        "Falha de ignicao detectada (multiplos cilindros ou aleatoria)",
+    )
     output_text = app.output_box.get("1.0", "end")
     assert "1 DTC" in output_text
 
