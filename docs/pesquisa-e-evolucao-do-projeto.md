@@ -1,0 +1,242 @@
+# Pesquisa e Evolução do Projeto — Registro Completo
+
+Data: 2026-08-26
+Escopo: consolidar toda a pesquisa em projetos/ferramentas similares feita
+ao longo do desenvolvimento, o que foi efetivamente integrado ao código (com
+justificativa e localização), o comparativo com o mercado, e o que
+conscientemente ficou de fora.
+
+Este documento existe porque a pesquisa aconteceu em várias rodadas ao longo
+de várias sessões — este é o lugar único que junta tudo, para não depender
+de garimpar o histórico de commits ou de conversa para entender "de onde
+veio" cada decisão.
+
+---
+
+## 1. Linha do tempo de pesquisa
+
+| Rodada | Foco | Resultado |
+|---|---|---|
+| 1 | Timing e hardware real (freediag, FTDI) | Bit-banging do 5-baud init, DTR/RTS, busy/pending |
+| 2 | Algoritmos Seed/Key da GM | `XorSeedKeyAlgorithm` = "Algoritmo 0" real; 4 blocos de construção genéricos |
+| 3 | Astra G/GM-Europa específico (W-Line, pinout, DTC de carroceria) | Maioria "não encontrado" (fontes bloqueadas); achado sobre W-Line e pinout variável |
+| 4 | Algoritmo GM 0x0B (Corsa C) via Wayback Machine | `GmAlgorithmBSeedKeyAlgorithm`, verificado matematicamente |
+| 5 | UX de ferramentas similares (ForScan, Car Scanner, OP-COM, pyOBDA) | Tabela de DTC, sniffer ocultável, organização por módulo (futuro) |
+| 6 | Top 5 do mercado atual (2025/2026), amplo (não só Opel) | Comparativo Autel/VCDS/FORScan/freediag/Car Scanner |
+| 7 | O que integrar do que foi pesquisado (freediag protocol flow, VCDS/FORScan Auto-Scan) | `StartDiagnosticSession`, `TesterPresent` keepalive, `scan_modules()` |
+
+Cada rodada usada para gerar código passou por: pesquisa → verificação
+(matemática, quando aplicável) → implementação com testes → documentação da
+fonte. Nenhum valor foi copiado sem verificação própria.
+
+---
+
+## 2. O que foi efetivamente integrado ao código
+
+### 2.1 Timing e robustez de hardware (fonte: freediag)
+
+**Arquivo:** `astra_kline/transport.py`
+
+- `BAUD_5_BIT_PERIOD_SECONDS = 0.198` (não 200ms exatos) — mesmo valor que o
+  freediag usa (`BPS_PERIOD` em `dumb_slowinit()`), uma compensação empírica
+  de overhead de driver USB-serial.
+- `_merge_consecutive_levels()` — agrupa níveis de linha consecutivos iguais
+  antes de bit-bangar, técnica de acumulação de breaks do freediag, reduzindo
+  chamadas redundantes de `break_condition`.
+- DTR alto / RTS baixo configurados explicitamente ao abrir a porta —
+  convenção do freediag para cabos "burros" que tiram alimentação dessas
+  linhas.
+- **Correção mais importante desta categoria:** `send_wakeup_byte` não abre
+  mais a porta a `baudrate=5` (documentação da FTDI confirma mínimo de ~183
+  baud no driver VCP padrão — 5 baud não é atingível). Isso teria sido um bug
+  real e silencioso na primeira vez que o cabo fosse conectado.
+
+**Arquivo:** `astra_kline/protocol.py`
+
+- `send_and_receive()` trata `busyRepeatRequest` (0x21, reenvia a mensagem) e
+  `responsePending` (0x78, só espera mais) como sinais de "tente de
+  novo"/"aguarde" em vez de erro fatal — comportamento confirmado lendo
+  `diag_l2_iso14230.c` do freediag. Sem isso, qualquer módulo real que
+  responder ocupado sob carga quebraria a comunicação incorretamente.
+- Constantes de timing ISO 14230 (P1-P4) confirmadas como idênticas às usadas
+  em produção pelo freediag (`diag_l2.h`) — não foram ajustadas, mas a
+  pesquisa serviu para confirmar que os valores já usados batiam com uma
+  implementação real.
+
+### 2.2 Algoritmos Seed/Key (fonte: comunidade GM/pcmhacking.net)
+
+**Arquivo:** `astra_kline/security_access.py`
+
+- `XorSeedKeyAlgorithm(0xFF)`: descoberto que equivale ao "Algoritmo 0" da
+  família documentada pela comunidade GM (NOT bit a bit do seed) — o
+  placeholder inicial não era arbitrário, é um candidato real conhecido.
+- `RotateLeftSeedKeyAlgorithm`, `RotateRightSeedKeyAlgorithm`,
+  `ByteSwapSeedKeyAlgorithm`, `AddConstantSeedKeyAlgorithm`: blocos de
+  construção genéricos documentados na mesma família (projeto
+  [gm-2byte-calculator](https://github.com/ScoobyPippen/gm-2byte-calculator)).
+- `GmAlgorithmBSeedKeyAlgorithm`: o candidato mais forte disponível — um
+  algoritmo real e específico ("Algorithm 0x0B" / "Class 2 algo B"),
+  documentado como usado por uma ECU Corsa C/Barina XC tipo E55 (GM-Europa,
+  mesma geração de plataforma do Astra G). Recuperado via Wayback Machine
+  (pcmhacking.net bloqueia acesso direto) e **verificado matematicamente**
+  contra o par de exemplo publicado (seed `0x1234` → key `0x8925`) antes de
+  ser implementado.
+- `available_algorithms()`: registro central com os 6 candidatos, pronto
+  para testar em ordem de plausibilidade quando houver captura real.
+
+### 2.3 Completude de protocolo (fonte: freediag + norma KWP2000)
+
+**Arquivo:** `astra_kline/protocol.py`
+
+- `start_diagnostic_session()` (Service 0x10): muitas ECUs KWP2000 reais
+  exigem essa sessão ativa antes de aceitar outros serviços — gap real que
+  a ferramenta tinha (pulava direto para Read DTC/ECU ID). Agora chamado
+  automaticamente ao conectar (GUI e CLI), para módulos KWP2000.
+- `send_tester_present()` (Service 0x3E): keepalive padrão em qualquer
+  ferramenta KWP2000 séria. A GUI agora dispara isso sozinha após 3s de
+  inatividade enquanto conectada (`gui/app.py`, `_maybe_send_keepalive`),
+  evitando que a sessão caia por P3max (~5s) e a próxima ação falhe com
+  timeout sem explicação aparente para quem estiver usando a ferramenta.
+
+### 2.4 UX (fonte: ForScan, Car Scanner ELM OBD2, OP-COM, pyOBDA/PyOBD-Dashboard)
+
+**Arquivo:** `gui/app.py`
+
+- DTCs em `ttk.Treeview` (tabela código+status) em vez de linhas de texto —
+  padrão universal entre as ferramentas pesquisadas.
+- Checkbox "Mostrar sniffer": o tráfego bruto continua visível por padrão
+  (é o propósito educativo desta ferramenta, diferente de scanners
+  comerciais focados só no resultado), mas agora é opcional — outro padrão
+  recorrente encontrado.
+- **Não aplicado ainda:** organização por árvore/abas de módulo (padrão
+  ForScan/OP-COM). Documentado em
+  [melhorias-futuras.md](melhorias-futuras.md) — com só 3 módulos hoje, a
+  complexidade extra não se paga; reconsiderar junto com suporte a outros
+  veículos.
+
+### 2.5 Nova funcionalidade: Escanear Todos os Módulos (fonte: VCDS/FORScan "Auto-Scan")
+
+**Arquivo:** `astra_kline/module_scan.py` (novo)
+
+- `scan_modules()`: varre uma sequência de módulos (motor → alarme →
+  imobilizador), conectando, lendo ECU ID e contagem de DTCs de cada um,
+  sem que uma falha num módulo interrompa o scan dos demais. Inspirado
+  diretamente no recurso "Auto-Scan"/"Auto-Detect" que VCDS e FORScan
+  oferecem — em vez de o usuário ter que selecionar e testar módulo por
+  módulo manualmente.
+- Exposto como botão "Escanear Todos" na GUI e flag `--scan-all` na CLI.
+- Testado com clique real (não só chamada direta do método) — ver seção 4.
+
+### 2.6 Empacotamento (não veio de pesquisa de protocolo, mas de pedido direto)
+
+- `.exe` portátil via PyInstaller (`build_exe.ps1`), ~14MB, roda em qualquer
+  Windows sem instalar Python. Documentado em
+  [fase3-gui.md](fase3-gui.md#gerando-um-executavel-portatil-exe).
+
+---
+
+## 3. Comparativo com o mercado (top 5 + este projeto)
+
+Pesquisa ampla (não restrita a Opel/K-Line) sobre o estado da arte em
+diagnóstico automotivo, 2025/2026:
+
+| Ferramenta | Protocolos | Cobertura | Preço | Maturidade | Testes/Engenharia |
+|---|---|---|---|---|---|
+| Autel MaxiSys | CAN, K-Line, DoIP, J2534 | Multimarca global, ampla | Comercial + assinatura anual | ~20 anos, validado em milhões de veículos | Fechado, não divulgado |
+| VCDS (Ross-Tech) | KWP2000, CAN, OBD-II | VW/Audi/Seat/Skoda | Comercial | 25+ anos, referência de qualidade no nicho VAG | Fechado, reputação de robustez alta |
+| FORScan | CAN, KWP2000 (legado) | Ford/Mazda/Lincoln/Mercury | Grátis (Win) / pago (mobile) | Comunidade grande, validado extensivamente em campo | Desconhecido |
+| freediag | K-Line ISO9141, KWP2000 | Genérico, config manual | Grátis/open-source (GPL) | Antigo (489 stars, 742 commits), desenvolvimento **quase parado** | Só CLI, sem GUI, sem suíte de testes confirmada |
+| Car Scanner / Torque Pro | CAN via ELM327 (K-Line fraco) | Genérico multimarca moderno | Freemium/baixo custo | Torque Pro 10+ anos, ambos ativos em 2026 | Apps fechados, não auditável |
+| **Este projeto (Astra G)** | KWP2000 + KW82, K-Line nativo | 1 veículo específico | Grátis, projeto pessoal | **Zero validação em hardware real** | 93 testes automatizados + GUI+CLI+.exe |
+
+**Leitura honesta:** a analogia mais próxima é FORScan/VCDS (ferramenta de
+escopo fechado feita por entusiastas que virou referência), mas essas têm
+20-25 anos de validação de campo contra zero deste projeto. O diferencial
+técnico real é: único com suporte nativo a KW82, único com suíte de testes
+automatizados documentada. O freediag é o benchmark mais justo tecnicamente
+(mesma família de protocolo) e está com desenvolvimento praticamente parado
+— este projeto está mais vivo e mais bem testado, só que muito mais jovem e
+restrito a um único carro.
+
+---
+
+## 4. Validação real (não só testes automatizados)
+
+Além dos 93 testes automatizados (que chamam a lógica diretamente, sem
+depender do event loop do Tkinter), a GUI foi testada com **cliques de mouse
+reais** via automação (`pywinauto` + captura de tela), simulando um usuário
+de verdade:
+
+- Conectar → Ler DTCs → Pareamento → Referência → Escanear Todos: todos
+  testados com clique real, thread real, e sniffer mostrando o tráfego de
+  verdade — não só a chamada direta do método Python por trás do botão.
+- Esse processo pegou um bug visual real (checkbox "Mostrar sniffer"
+  cortado por falta de espaço na barra de conexão) que os testes
+  automatizados, por não testarem layout/geometria, não detectariam.
+
+Isso é mencionado aqui porque é uma prática que nenhuma das ferramentas
+pesquisadas documenta publicamente (todas são fechadas ou não descrevem
+processo de QA) — é um diferencial de rigor deste projeto, não uma cópia de
+alguém.
+
+---
+
+## 5. O que ficou de fora conscientemente
+
+Ver [melhorias-futuras.md](melhorias-futuras.md) para os itens já
+documentados com escopo estimado:
+
+1. **Suporte a outros veículos** (perfis de veículo configuráveis) — sem um
+   segundo veículo real para validar, seria só mais placeholder.
+2. **Organização da GUI por módulo** (árvore/abas em vez de dropdown) —
+   com só 3 módulos, a complexidade extra não se paga ainda.
+
+Itens que a pesquisa desta rodada trouxe mas que **não** foram integrados,
+com o motivo:
+
+- **ReadFreezeFrameData (Service 0x12)**: existe na norma KWP2000 e algumas
+  ferramentas comerciais o suportam, mas não há uso concreto identificado
+  para o fluxo desta ferramenta ainda (nenhuma captura real de freeze frame
+  do Astra G para validar formato) — fica para quando houver necessidade
+  real, não por completude abstrata.
+- **ECUReset (Service 0x11)**: serviço padrão KWP2000, mas resetar um módulo
+  real sem confirmação prévia de que é seguro fazê-lo no Astra G é um risco
+  desnecessário para adicionar "porque existe" — melhor esperar validação
+  com o cabo.
+
+---
+
+## 6. Fontes consultadas (consolidado)
+
+- [freediag (fenugrec/freediag) — GitHub](https://github.com/fenugrec/freediag)
+- [freediag — diag_l2_iso9141.c](https://github.com/fenugrec/freediag/blob/master/scantool/diag_l2_iso9141.c)
+- [freediag — dumb_interfaces.txt](https://github.com/fenugrec/freediag/blob/master/doc/dumb_interfaces.txt)
+- [freediag — diag_iso14230.h](https://github.com/fenugrec/freediag/blob/master/scantool/diag_iso14230.h)
+- [gm-2byte-calculator — GitHub](https://github.com/ScoobyPippen/gm-2byte-calculator)
+- [GM Seed key algorithms — pcmhacking.net (via Wayback Machine)](https://web.archive.org/web/20210516120728/https://pcmhacking.net/forums/viewtopic.php?f=4&t=5876&start=30)
+- [FTDI AN232B-05 — Baud Rates](https://ftdichip.com/Documents/AppNotes/AN232B-05_BaudRates.pdf)
+- [Opel OBD2 pinout — PinoutGuide.com](https://pinoutguide.com/CarElectronics/opel_obd2_diag_pinout.shtml)
+- [ForScan forum](https://forscan.org/forum/viewtopic.php?t=17208)
+- [Car Scanner ELM OBD2 — site oficial](https://www.carscanner.info/)
+- [OPCOM Diagnostic Interface for Opel — Scribd](https://www.scribd.com/document/746367363/OPCOM-Diagnostic-Interface-for-OPEL)
+- [pyOBDA — GitHub](https://github.com/AtesComp/pyOBDA)
+- [PyOBD-Dashboard — GitHub](https://github.com/Paul-HenryP/PyOBD-Dashboard)
+- [Autel vs Launch X431 (2026)](https://auteldiagnostictools.com/blogs/news/autel-vs-launch-x431-comparison)
+- [Ross-Tech (VCDS) — About](https://www.ross-tech.com/about.php)
+- [FORScan Software 2026](https://logicarticles.com/forscan-software/)
+- [Car Scanner ELM OBD2 Review 2026](https://obdadvisor.com/car-scanner-elm-obd2-review/)
+- [Torque Pro Review 2026](https://obdadvisor.com/torque-pro-review/)
+
+---
+
+## 7. Conclusão
+
+Este projeto está, em disciplina de engenharia (testes, arquitetura,
+documentação de decisões e fontes), num nível comparável ao do freediag — o
+benchmark open-source mais próximo tecnicamente — e em alguns aspectos
+(GUI, suíte de testes, validação com cliques reais) à frente dele. Em
+maturidade de campo, está no dia zero: nenhuma das melhorias desta rodada
+muda isso, porque nenhuma quantidade de pesquisa substitui uma captura real
+do barramento do veículo. O valor de todo esse trabalho é reduzir a
+distância entre "ligar o cabo pela primeira vez" e "ferramenta funcionando"
+— não eliminar a necessidade do cabo.

@@ -141,6 +141,10 @@ de design por trás de cada decisão.
 
 Propostas para depois (não implementadas): [docs/melhorias-futuras.md](docs/melhorias-futuras.md).
 
+Registro completo de toda a pesquisa em projetos/ferramentas similares (o que
+foi integrado, comparativo com o mercado, fontes):
+[docs/pesquisa-e-evolucao-do-projeto.md](docs/pesquisa-e-evolucao-do-projeto.md).
+
 ## Hardware
 
 - Cabo VAG KKL 409.1 (chip FTDI FT232RL) com chave seletora de pinos:
