@@ -3,6 +3,17 @@
 # teste de GUI (ex.: tests/test_reference.py) sem recriar a janela.
 
 
+def test_changing_vehicle_updates_module_options(app):
+    app.vehicle_var.set("astra_g")
+    app._on_vehicle_changed()
+    assert app.module_menu.cget("values") == ["motor", "alarme", "imobilizador"]
+    assert app.module_var.get() == "motor"
+
+    app.vehicle_var.set("corsa_c")
+    app._on_vehicle_changed()
+    assert app.module_var.get() in app.module_menu.cget("values")
+
+
 def test_reference_button_opens_reference_window(app):
     window = app._on_reference_clicked()
     try:

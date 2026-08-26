@@ -38,4 +38,6 @@ def _reset_app_state(request):
         box.configure(state="disabled")
     for row in app_instance.dtc_table.get_children():
         app_instance.dtc_table.delete(row)
+    app_instance.vehicle_var.set("astra_g")
+    app_instance._on_vehicle_changed()
     yield

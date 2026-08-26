@@ -15,11 +15,10 @@ from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
 from astra_kline.logging_transport import LoggingTransport
 from astra_kline.module_scan import scan_modules
-from astra_kline.security_access import XorSeedKeyAlgorithm
+from astra_kline.security_access import available_algorithms
 from astra_kline.transport import RealSerialTransport, SimulatedTransport
+from astra_kline.vehicles import VEHICLE_PROFILES, get_profile
 from gui.reference import open_reference_window
-
-MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
 
 # Enquanto conectado, se nenhum TX/RX acontecer por esse tempo, a GUI envia um
 # TesterPresent (Service 0x3E) sozinha para manter a sessao de diagnostico
@@ -64,10 +63,19 @@ class AstraApp(ctk.CTk):
         self.port_entry = ctk.CTkEntry(conn_frame, placeholder_text="COM3")
         self.port_entry.pack(side="left", padx=5)
 
+        self.vehicle_var = ctk.StringVar(value="astra_g")
+        ctk.CTkOptionMenu(
+            conn_frame,
+            values=list(VEHICLE_PROFILES.keys()),
+            variable=self.vehicle_var,
+            command=self._on_vehicle_changed,
+        ).pack(side="left", padx=5)
+
         self.module_var = ctk.StringVar(value="motor")
-        ctk.CTkOptionMenu(conn_frame, values=list(MODULE_ADDRESSES.keys()), variable=self.module_var).pack(
-            side="left", padx=5
+        self.module_menu = ctk.CTkOptionMenu(
+            conn_frame, values=list(get_profile("astra_g").module_addresses.keys()), variable=self.module_var
         )
+        self.module_menu.pack(side="left", padx=5)
 
         self.connect_button = ctk.CTkButton(conn_frame, text="Conectar", command=self._on_connect_clicked)
         self.connect_button.pack(side="left", padx=5)
@@ -152,6 +160,12 @@ class AstraApp(ctk.CTk):
         style.configure("Astra.Treeview.Heading", background="#1f6aa5", foreground="white")
         style.map("Astra.Treeview", background=[("selected", "#1f6aa5")])
 
+    def _on_vehicle_changed(self, _selected_vehicle: str | None = None) -> None:
+        profile = get_profile(self.vehicle_var.get())
+        modules = list(profile.module_addresses.keys())
+        self.module_menu.configure(values=modules)
+        self.module_var.set(modules[0])
+
     def _on_toggle_traffic(self) -> None:
         if self.show_traffic_var.get():
             self.traffic_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
@@ -211,8 +225,9 @@ class AstraApp(ctk.CTk):
         threading.Thread(target=self._connect_worker, daemon=True).start()
 
     def _connect_worker(self) -> None:
+        profile = get_profile(self.vehicle_var.get())
         module = self.module_var.get()
-        target_address = MODULE_ADDRESSES[module]
+        target_address = profile.module_addresses[module]
 
         if self.sim_var.get():
             codec = KWP2000Frame(target_address=target_address)
@@ -300,12 +315,15 @@ class AstraApp(ctk.CTk):
         self._run_in_background(self._pair_worker)
 
     def _pair_worker(self) -> None:
-        algorithm = XorSeedKeyAlgorithm(0xFF)
+        profile = get_profile(self.vehicle_var.get())
+        algorithm = available_algorithms()[profile.default_security_algorithm]
         try:
             seed = security_access.request_seed(self._transport, self._codec)
             self._output_queue.put(f"[+] Seed recebido: {seed.hex(' ').upper()}")
             key = algorithm.compute_key(seed)
-            self._output_queue.put(f"[+] Key calculada (XOR placeholder): {key.hex(' ').upper()}")
+            self._output_queue.put(
+                f"[+] Key calculada (algoritmo '{profile.default_security_algorithm}'): {key.hex(' ').upper()}"
+            )
             security_access.send_key(self._transport, self._codec, 0x02, key)
             self._output_queue.put("[+] Security Access concluido.")
             remote_pairing.learn_new_key(self._transport, self._codec)
@@ -329,8 +347,9 @@ class AstraApp(ctk.CTk):
         return LoggingTransport(inner_transport, self._on_transport_log)
 
     def _scan_all_worker(self) -> None:
-        self._output_queue.put("[*] Escaneando todos os modulos...")
-        for result in scan_modules(self._build_scan_transport, MODULE_ADDRESSES):
+        profile = get_profile(self.vehicle_var.get())
+        self._output_queue.put(f"[*] Escaneando todos os modulos de '{profile.display_name}'...")
+        for result in scan_modules(self._build_scan_transport, profile.module_addresses):
             if result.success:
                 self._output_queue.put(
                     f"[+] {result.module}: {result.protocol_kind}, "
