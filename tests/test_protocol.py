@@ -59,6 +59,18 @@ def test_make_codec_returns_kw82_for_kw82_info():
     assert isinstance(codec, KW82Frame)
 
 
+def test_start_diagnostic_session_succeeds_after_init():
+    transport, codec = _kwp2000_setup()
+    protocol.slow_5baud_init(transport, target_address=0x01)
+    protocol.start_diagnostic_session(transport, codec)  # nao deve levantar
+
+
+def test_send_tester_present_succeeds_after_init():
+    transport, codec = _kwp2000_setup()
+    protocol.slow_5baud_init(transport, target_address=0x01)
+    protocol.send_tester_present(transport, codec)  # nao deve levantar
+
+
 class _EchoTransport:
     """Fake transport minimo: read() sempre devolve o ultimo write() (eco)."""
 

@@ -49,6 +49,12 @@ class SimulatedECU:
     def _handle_request(self, raw: bytes) -> bytes:
         parsed = self.codec.parse(raw)
         service = parsed.payload[0]
+        if service == 0x10:
+            session_type = parsed.payload[1] if len(parsed.payload) > 1 else 0
+            return self.codec.build(bytes([0x50, session_type]))
+        if service == 0x3E:
+            sub = parsed.payload[1] if len(parsed.payload) > 1 else 0
+            return self.codec.build(bytes([0x7E, sub]))
         if service == 0x1A:
             return self.codec.build(bytes([0x5A]) + b"ASTRA-SIM-ECU")
         if service == 0x18:

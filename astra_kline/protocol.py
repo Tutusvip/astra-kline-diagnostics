@@ -132,3 +132,33 @@ def send_and_receive(
             time.sleep(timing.P3_MIN)
 
     raise NegativeResponseError(NRC_BUSY_REPEAT_REQUEST)
+
+
+# Service 0x10 StartDiagnosticSession. 0x81 e o tipo de sessao "standard"
+# mais comum em implementacoes KWP2000 de mercado (GM incluida), mas o valor
+# exato usado pelos modulos do Astra e um PLACEHOLDER ate termos captura real.
+DEFAULT_DIAGNOSTIC_SESSION_TYPE = 0x81
+
+
+def start_diagnostic_session(
+    transport, codec: FrameCodec, session_type: int = DEFAULT_DIAGNOSTIC_SESSION_TYPE
+) -> None:
+    """
+    Envia StartDiagnosticSession (Service 0x10). Muitas ECUs KWP2000 reais
+    exigem essa sessao ativa antes de aceitar outros servicos (Read DTC,
+    Security Access, etc.) -- sem ela, alguns modulos respondem
+    negativamente ou simplesmente ignoram os comandos seguintes. Baseado no
+    fluxo real de conexao usado pelo freediag (diag_l2_iso14230.c).
+    """
+    send_and_receive(transport, codec, payload=bytes([0x10, session_type]))
+
+
+def send_tester_present(transport, codec: FrameCodec) -> None:
+    """
+    Envia TesterPresent (Service 0x3E). Deve ser chamado periodicamente
+    enquanto a ferramenta estiver conectada mas ociosa, para evitar que o
+    modulo volte ao modo normal apos P3max (~5s) de inatividade e encerre a
+    sessao de diagnostico -- prática padrao em qualquer ferramenta KWP2000
+    real (freediag, por exemplo, faz keepalive automatico).
+    """
+    send_and_receive(transport, codec, payload=bytes([0x3E, 0x00]))

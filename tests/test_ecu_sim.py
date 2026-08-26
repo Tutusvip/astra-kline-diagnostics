@@ -69,6 +69,22 @@ def _ready_ecu():
     return ecu, codec
 
 
+def test_start_diagnostic_session_returns_positive_response():
+    ecu, codec = _ready_ecu()
+    request = codec.build(bytes([0x10, 0x81]))
+    raw_response = ecu.on_bytes(request)
+    parsed = codec.parse(raw_response)
+    assert parsed.payload == bytes([0x50, 0x81])
+
+
+def test_tester_present_returns_positive_response():
+    ecu, codec = _ready_ecu()
+    request = codec.build(bytes([0x3E, 0x00]))
+    raw_response = ecu.on_bytes(request)
+    parsed = codec.parse(raw_response)
+    assert parsed.payload == bytes([0x7E, 0x00])
+
+
 def test_request_seed_returns_fixed_seed():
     ecu, codec = _ready_ecu()
     request = codec.build(bytes([0x27, 0x01]))
