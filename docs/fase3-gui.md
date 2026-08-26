@@ -83,6 +83,34 @@ pip, nem nenhuma das dependencias instaladas na maquina de destino.
 - Cada vez que o codigo da GUI mudar, e preciso rodar `build_exe.ps1` de novo para
   gerar um `.exe` atualizado -- ele nao se atualiza sozinho.
 
+## Icone e identidade no Windows
+
+- `gui/assets/icon.ico`: icone proprio (um "K" estilizado com uma linha ondulada,
+  cores do tema `#1D1E1E`/`#1F6AA5`), embutido no `.exe` via `--icon` e usado como
+  icone da janela em runtime (`gui/app.py:icon_path()`), tanto rodando de
+  codigo-fonte quanto no executavel empacotado.
+- `gui_main.py` define um `AppUserModelID` (`SetCurrentProcessExplicitAppUserModelID`)
+  antes de criar a janela -- sem isso o Windows agrupa a janela sob a identidade
+  generica do processo, o que afeta o icone mostrado na barra de tarefas e o
+  comportamento de "Fixar na barra de tarefas".
+
+## Gerando um instalador (.exe com assistente)
+
+Para distribuir como um instalador de verdade (Menu Iniciar, atalho opcional na
+Area de Trabalho, desinstalador) em vez do `.exe` portatil avulso:
+
+```powershell
+winget install JRSoftware.InnoSetup   # uma vez so, se ainda nao tiver
+.\build_exe.ps1                       # gera dist\AstraKLineDiagnostics.exe primeiro
+.\build_installer.ps1
+```
+
+Isso gera `dist\AstraKLineDiagnostics-Setup.exe` via Inno Setup (`installer.iss`).
+O assistente sai em portugues (usa `BrazilianPortuguese.isl`), instala por padrao em
+`Program Files\Astra K-Line Diagnostics`, cria os atalhos e o desinstalador
+automaticamente. Como instala em `Program Files`, o Windows pede confirmacao de UAC
+(administrador) ao rodar o instalador -- isso e normal e esperado.
+
 ## Proximos passos
 
 Nenhuma fase adicional foi planejada. Quando o cabo fisico chegar, os proximos passos
