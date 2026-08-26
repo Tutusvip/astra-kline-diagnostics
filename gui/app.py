@@ -5,6 +5,7 @@ Conecta, alterna entre modulos e mostra o trafego TX/RX em tempo real.
 
 import queue
 import threading
+import time
 from tkinter import ttk
 
 import customtkinter as ctk
@@ -13,11 +14,18 @@ from astra_kline import protocol, remote_pairing, security_access, services
 from astra_kline.ecu_sim import SimulatedECU
 from astra_kline.framing import KWP2000Frame
 from astra_kline.logging_transport import LoggingTransport
+from astra_kline.module_scan import scan_modules
 from astra_kline.security_access import XorSeedKeyAlgorithm
 from astra_kline.transport import RealSerialTransport, SimulatedTransport
 from gui.reference import open_reference_window
 
 MODULE_ADDRESSES = {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
+
+# Enquanto conectado, se nenhum TX/RX acontecer por esse tempo, a GUI envia um
+# TesterPresent (Service 0x3E) sozinha para manter a sessao de diagnostico
+# ativa -- sem isso, o modulo pode voltar ao modo normal apos P3max (~5s)
+# de inatividade e a proxima acao falharia com timeout.
+KEEPALIVE_IDLE_SECONDS = 3.0
 
 
 class AstraApp(ctk.CTk):
@@ -31,6 +39,8 @@ class AstraApp(ctk.CTk):
         self._traffic_queue: queue.Queue[str] = queue.Queue()
         self._output_queue: queue.Queue[str] = queue.Queue()
         self._dtc_queue: queue.Queue[list] = queue.Queue()
+        self._last_activity_at: float = time.monotonic()
+        self._keepalive_in_flight = False
 
         self._build_widgets()
         self._poll_job = self.after(100, self._poll_queues)
@@ -92,6 +102,12 @@ class AstraApp(ctk.CTk):
             button.pack(side="left", padx=5)
             self.action_buttons.append(button)
 
+        # Nao entra em action_buttons: funciona independente de estar
+        # conectado, ja que abre/fecha seu proprio transporte por modulo.
+        ctk.CTkButton(
+            actions_frame, text="Escanear Todos", command=self._on_scan_all_clicked, fg_color="gray30"
+        ).pack(side="left", padx=(15, 5))
+
         dtc_frame = ctk.CTkFrame(self)
         dtc_frame.pack(fill="x", padx=10, pady=(0, 10))
         ctk.CTkLabel(dtc_frame, text="DTCs (codigos de falha)").pack(anchor="w", padx=5)
@@ -151,7 +167,24 @@ class AstraApp(ctk.CTk):
             self._append_text(self.output_box, self._output_queue.get_nowait())
         while not self._dtc_queue.empty():
             self._populate_dtc_table(self._dtc_queue.get_nowait())
+        self._maybe_send_keepalive()
         self._poll_job = self.after(100, self._poll_queues)
+
+    def _maybe_send_keepalive(self) -> None:
+        if self._transport is None or self._keepalive_in_flight:
+            return
+        if time.monotonic() - self._last_activity_at < KEEPALIVE_IDLE_SECONDS:
+            return
+        self._keepalive_in_flight = True
+        self._run_in_background(self._keepalive_worker)
+
+    def _keepalive_worker(self) -> None:
+        try:
+            protocol.send_tester_present(self._transport, self._codec)
+        except Exception:
+            pass  # falha silenciosa -- nao poluir o log so por causa do keepalive
+        finally:
+            self._keepalive_in_flight = False
 
     def _populate_dtc_table(self, dtcs: list) -> None:
         for row in self.dtc_table.get_children():
@@ -167,6 +200,7 @@ class AstraApp(ctk.CTk):
 
     def _on_transport_log(self, direction: str, data: bytes) -> None:
         self._traffic_queue.put(f"{direction} -> {data.hex(' ').upper()}")
+        self._last_activity_at = time.monotonic()
 
     # ---- conexao ----
 
@@ -194,6 +228,8 @@ class AstraApp(ctk.CTk):
         try:
             info = protocol.slow_5baud_init(transport, target_address=target_address)
             codec = protocol.make_codec(info, target_address=target_address)
+            if info.kind is protocol.ProtocolKind.KWP2000:
+                protocol.start_diagnostic_session(transport, codec)
         except Exception as err:
             self._output_queue.put(f"[-] Falha ao conectar: {err}")
             transport.close()
@@ -276,6 +312,32 @@ class AstraApp(ctk.CTk):
             self._output_queue.put("[+] Pareamento concluido.")
         except Exception as err:
             self._output_queue.put(f"[-] Erro no pareamento: {err}")
+
+    # ---- escanear todos os modulos ----
+
+    def _on_scan_all_clicked(self) -> None:
+        self._run_in_background(self._scan_all_worker)
+
+    def _build_scan_transport(self, target_address: int):
+        if self.sim_var.get():
+            codec = KWP2000Frame(target_address=target_address)
+            ecu = SimulatedECU(codec=codec, kb1=0x6B, kb2=0x8F, target_address=target_address)
+            inner_transport = SimulatedTransport(ecu)
+        else:
+            port = self.port_entry.get() or "COM3"
+            inner_transport = RealSerialTransport(port=port)
+        return LoggingTransport(inner_transport, self._on_transport_log)
+
+    def _scan_all_worker(self) -> None:
+        self._output_queue.put("[*] Escaneando todos os modulos...")
+        for result in scan_modules(self._build_scan_transport, MODULE_ADDRESSES):
+            if result.success:
+                self._output_queue.put(
+                    f"[+] {result.module}: {result.protocol_kind}, "
+                    f"ECU ID='{result.ecu_id}', {result.dtc_count} DTC(s)"
+                )
+            else:
+                self._output_queue.put(f"[-] {result.module}: falhou -- {result.error}")
 
     # ---- referencia ----
 

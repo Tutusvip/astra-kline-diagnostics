@@ -86,6 +86,52 @@ def test_toggle_traffic_hides_and_shows_traffic_frame(app):
     assert app.traffic_frame.winfo_manager() == "pack"
 
 
+def test_scan_all_worker_reports_all_modules(app):
+    app.sim_var.set(True)
+
+    app._scan_all_worker()
+    app._poll_queues()
+
+    output_text = app.output_box.get("1.0", "end")
+    assert "motor: KWP2000" in output_text
+    assert "alarme: KWP2000" in output_text
+    assert "imobilizador: KWP2000" in output_text
+    assert "ASTRA-SIM-ECU" in output_text
+
+
+def test_maybe_send_keepalive_sends_tester_present_when_idle(app):
+    import time
+
+    from gui.app import KEEPALIVE_IDLE_SECONDS
+
+    app.sim_var.set(True)
+    app.module_var.set("motor")
+    app._connect_worker()
+    app.update()
+    app._poll_queues()
+
+    app._last_activity_at = time.monotonic() - KEEPALIVE_IDLE_SECONDS - 1
+    app._keepalive_worker()  # chama direto (sincrono), sem passar pela thread real
+    app._poll_queues()
+
+    traffic_text = app.traffic_box.get("1.0", "end")
+    assert "3E 00" in traffic_text
+
+
+def test_maybe_send_keepalive_does_nothing_when_recently_active(app):
+    import time
+
+    app.sim_var.set(True)
+    app.module_var.set("motor")
+    app._connect_worker()
+    app.update()
+    app._poll_queues()
+
+    app._last_activity_at = time.monotonic()
+    app._maybe_send_keepalive()
+    assert app._keepalive_in_flight is False
+
+
 def test_pair_worker_reports_success(app):
     app.sim_var.set(True)
     app.module_var.set("alarme")
