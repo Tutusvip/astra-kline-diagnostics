@@ -63,10 +63,12 @@ por isso todo o desenvolvimento avançou sem o cabo físico em mãos.
 | `logging_transport.py` | `LoggingTransport` — decorator que registra todo TX/RX (base do sniffer da GUI) |
 | `framing.py` | `KW82Frame`, `KWP2000Frame`, checksum, encode/decode de DTC (SAE J2012) |
 | `ecu_sim.py` | `SimulatedECU` — módulo fake que responde a 5-baud init e aos serviços de diagnóstico |
-| `protocol.py` | `slow_5baud_init`, `detect_protocol`, `send_and_receive` (eco + retry de `busyRepeatRequest`/`responsePending`) |
+| `protocol.py` | `slow_5baud_init`, `detect_protocol`, `send_and_receive` (eco + retry de `busyRepeatRequest`/`responsePending`), `start_diagnostic_session`, `send_tester_present` |
 | `services.py` | `read_ecu_id`, `read_dtcs`, `clear_dtcs`, `read_measuring_block` |
 | `security_access.py` | Fluxo Seed/Key (Service 0x27) + 6 algoritmos candidatos (`available_algorithms()`) |
 | `remote_pairing.py` | `learn_new_key` — pareamento de telecomando (exige Security Access prévio) |
+| `module_scan.py` | `scan_modules` — varre vários módulos em sequência (Escanear Todos) |
+| `vehicles.py` | `VehicleProfile`, `VEHICLE_PROFILES` — perfis de veículo (endereços de módulo + algoritmo sugerido); só `astra_g` tem pesquisa dedicada |
 
 ### Interfaces (`gui/`, raiz)
 
