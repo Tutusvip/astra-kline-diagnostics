@@ -97,6 +97,14 @@ class AstraApp(ctk.CTk):
         )
         self.module_menu.pack(side="left", padx=5)
 
+        # "fast" = Fast Init (ISO 14230-4), confirmado em campo para o motor
+        # do Astra G em 04/09/2026. "slow" = 5-baud init (ISO 9141-2),
+        # necessario para KW82 (Fast Init nao existe nesse protocolo).
+        self.init_var = ctk.StringVar(value="fast")
+        ctk.CTkOptionMenu(conn_frame, values=["fast", "slow"], variable=self.init_var, width=80).pack(
+            side="left", padx=5
+        )
+
         self.connect_button = ctk.CTkButton(conn_frame, text="Conectar", command=self._on_connect_clicked)
         self.connect_button.pack(side="left", padx=5)
 
@@ -272,9 +280,13 @@ class AstraApp(ctk.CTk):
         transport = LoggingTransport(inner_transport, self._on_transport_log)
         transport.open()
 
+        init_method = self.init_var.get()
         try:
-            info = protocol.slow_5baud_init(transport, target_address=target_address)
-            codec = protocol.make_codec(info, target_address=target_address)
+            if init_method == "fast":
+                codec, info = protocol.fast_init(transport, target_address=target_address)
+            else:
+                info = protocol.slow_5baud_init(transport, target_address=target_address)
+                codec = protocol.make_codec(info, target_address=target_address)
             if info.kind is protocol.ProtocolKind.KWP2000:
                 protocol.start_diagnostic_session(transport, codec)
         except Exception as err:
@@ -284,7 +296,9 @@ class AstraApp(ctk.CTk):
 
         self._transport = transport
         self._codec = codec
-        self._output_queue.put(f"[+] Conectado ao modulo '{module}': protocolo {info.kind.value}")
+        self._output_queue.put(
+            f"[+] Conectado ao modulo '{module}' (init={init_method}): protocolo {info.kind.value}"
+        )
         self.after(0, self._on_connected)
 
     def _on_connected(self) -> None:
@@ -380,8 +394,11 @@ class AstraApp(ctk.CTk):
 
     def _scan_all_worker(self) -> None:
         profile = get_profile(self.vehicle_var.get())
-        self._output_queue.put(f"[*] Escaneando todos os modulos de '{profile.display_name}'...")
-        for result in scan_modules(self._build_scan_transport, profile.module_addresses):
+        init_method = self.init_var.get()
+        self._output_queue.put(
+            f"[*] Escaneando todos os modulos de '{profile.display_name}' (init={init_method})..."
+        )
+        for result in scan_modules(self._build_scan_transport, profile.module_addresses, init_method=init_method):
             if result.success:
                 self._output_queue.put(
                     f"[+] {result.module}: {result.protocol_kind}, "

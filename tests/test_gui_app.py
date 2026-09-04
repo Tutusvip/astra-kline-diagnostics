@@ -14,6 +14,20 @@ def test_changing_vehicle_updates_module_options(app):
     assert app.module_var.get() in app.module_menu.cget("values")
 
 
+def test_connect_worker_supports_slow_init(app):
+    app.sim_var.set(True)
+    app.module_var.set("motor")
+    app.init_var.set("slow")
+
+    app._connect_worker()
+    app.update()
+    app._poll_queues()
+
+    assert app.status_label.cget("text") == "Conectado"
+    output_text = app.output_box.get("1.0", "end")
+    assert "init=slow" in output_text
+
+
 def test_reference_button_opens_reference_window(app):
     window = app._on_reference_clicked()
     try:

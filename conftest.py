@@ -40,4 +40,5 @@ def _reset_app_state(request):
         app_instance.dtc_table.delete(row)
     app_instance.vehicle_var.set("astra_g")
     app_instance._on_vehicle_changed()
+    app_instance.init_var.set("fast")
     yield
