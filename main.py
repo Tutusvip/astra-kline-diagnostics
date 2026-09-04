@@ -46,6 +46,16 @@ def main():
         action="store_true",
         help="Escaneia todos os modulos do veiculo selecionado em sequencia",
     )
+    parser.add_argument(
+        "--init",
+        default="fast",
+        choices=["slow", "fast"],
+        help=(
+            "Metodo de inicializacao: 'fast' (Fast Init, ISO 14230-4 -- confirmado em campo "
+            "para o motor do Astra G em 04/09/2026, padrao) ou 'slow' (5-baud init, ISO 9141-2, "
+            "necessario para KW82)"
+        ),
+    )
     args = parser.parse_args()
 
     profile = get_profile(args.vehicle)
@@ -59,8 +69,8 @@ def main():
         def _build(target_address: int):
             return build_transport(args, target_address)
 
-        print(f"[*] Escaneando todos os modulos de '{profile.display_name}'...")
-        for result in scan_modules(_build, profile.module_addresses):
+        print(f"[*] Escaneando todos os modulos de '{profile.display_name}' (init={args.init})...")
+        for result in scan_modules(_build, profile.module_addresses, init_method=args.init):
             if result.success:
                 print(
                     f"[+] {result.module} (0x{result.target_address:02X}): "
@@ -75,11 +85,14 @@ def main():
     transport = build_transport(args, target_address)
 
     print(f"[*] Veiculo: {profile.display_name}")
-    print(f"[*] Conectando ao modulo '{args.module}' (endereco 0x{target_address:02X})...")
-    info = protocol.slow_5baud_init(transport, target_address=target_address)
+    print(f"[*] Conectando ao modulo '{args.module}' (endereco 0x{target_address:02X}, init={args.init})...")
+    if args.init == "fast":
+        codec, info = protocol.fast_init(transport, target_address=target_address)
+    else:
+        info = protocol.slow_5baud_init(transport, target_address=target_address)
+        codec = protocol.make_codec(info, target_address=target_address)
     print(f"[+] Protocolo detectado: {info.kind.value} (KB1=0x{info.kb1:02X}, KB2=0x{info.kb2:02X})")
 
-    codec = protocol.make_codec(info, target_address=target_address)
     if info.kind is protocol.ProtocolKind.KWP2000:
         protocol.start_diagnostic_session(transport, codec)
         print("[+] Sessao de diagnostico (Service 0x10) iniciada.")

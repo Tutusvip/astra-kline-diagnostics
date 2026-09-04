@@ -24,6 +24,18 @@ def test_scan_modules_reports_success_for_each_module():
         assert result.error is None
 
 
+def test_scan_modules_supports_fast_init():
+    module_addresses = {"motor": 0x11, "alarme": 0xD0}
+
+    results = scan_modules(_build_transport, module_addresses, init_method="fast")
+
+    assert [r.module for r in results] == ["motor", "alarme"]
+    for result in results:
+        assert result.success is True
+        assert result.protocol_kind == "KWP2000"
+        assert result.ecu_id == "ASTRA-SIM-ECU"
+
+
 def test_scan_modules_reports_failure_without_crashing_the_whole_scan():
     def _build_transport_failing_for_alarm(target_address: int):
         if target_address == 0xD0:
