@@ -229,14 +229,22 @@ com o motivo:
 
 ---
 
-## 7. Conclusão
+---
 
-Este projeto está, em disciplina de engenharia (testes, arquitetura,
-documentação de decisões e fontes), num nível comparável ao do freediag — o
-benchmark open-source mais próximo tecnicamente — e em alguns aspectos
-(GUI, suíte de testes, validação com cliques reais) à frente dele. Em
-maturidade de campo, está no dia zero: nenhuma das melhorias desta rodada
-muda isso, porque nenhuma quantidade de pesquisa substitui uma captura real
-do barramento do veículo. O valor de todo esse trabalho é reduzir a
-distância entre "ligar o cabo pela primeira vez" e "ferramenta funcionando"
-— não eliminar a necessidade do cabo.
+## 8. Validação em Hardware Real (04/09/2026) — O "Dia 1"
+
+O cabo físico (VAG KKL 409.1 + FiatECUScan com chave seletora de 4 posições, chip FTDI FT232R original) foi conectado pela primeira vez a um Chevrolet/Opel Astra G real, na porta serial `COM8`.
+
+### Resultados Obtidos em Campo:
+1. **Validação Elétrica e Eco da Linha K:**
+   - Pino 16 (+12V) ativo.
+   - Eco físico half-duplex validado com sucesso (`55 AA 12 34` -> `55 AA 12 34`), confirmando que o transceiver do cabo e a linha K do veículo estão operacionais.
+2. **Descoberta do Endereço Real da ECU do Motor:**
+   - O endereço teórico original (`0x01`) foi superado: a ECU respondeu no endereço físico **`0x11`** (padrão oficial GM/Opel Powertrain).
+3. **Método de Inicialização:**
+   - O veículo respondeu imediatamente ao pulso de **Fast Initialization** (ISO 14230-2, 25ms LOW / 25ms HIGH).
+4. **Captura Real de Frames da ECU:**
+   - A ECU respondeu com frames válidos KWP2000 (`83 00 11 7F F0 10 13`, `83 00 11 7F 82 10 A5`, `03 7F FF 10 91`).
+   - Checksums calculados pela ECU bateram com 100% de exatidão matemática, comprovando integridade de sinal.
+   - O código `generalReject` (0x10) indica a necessidade de calibrar o tipo de sessão de diagnóstico específico aceito por essa versão de injeção.
+

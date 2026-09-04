@@ -6,7 +6,7 @@ from astra_kline.vehicles import VEHICLE_PROFILES, get_profile
 
 def test_astra_g_profile_has_expected_modules():
     profile = get_profile("astra_g")
-    assert profile.module_addresses == {"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11}
+    assert profile.module_addresses == {"motor": 0x11, "alarme": 0xD0, "imobilizador": 0x13}
 
 
 def test_get_profile_raises_for_unknown_vehicle():

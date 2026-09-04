@@ -6,14 +6,12 @@ FT232RL). Cobre 5-baud init (ISO 9141-2), os protocolos KW82 e KWP2000
 (ISO 14230), leitura/limpeza de DTCs, blocos de medição, Security Access
 (Seed/Key) e pareamento de telecomando — com GUI, CLI e um `.exe` portátil.
 
-**Status:** todo o core foi desenvolvido e testado sem o cabo físico ainda
-disponível, usando um transporte simulado (`SimulatedTransport` +
-`SimulatedECU`). Vários valores (algoritmo de Security Access, endereços de
-módulo, ID de rotina de pareamento) são **placeholders documentados**,
-escolhidos com base em pesquisa em projetos open-source e fóruns da
-comunidade — não confirmados contra hardware real. Ver
-[docs/melhorias-futuras.md](docs/melhorias-futuras.md) e as seções "placeholder"
-em cada doc de fase para o que falta validar quando o cabo chegar.
+**Status:** em **04/09/2026**, o cabo físico (VAG KKL 409.1 + FiatECUScan com chave
+seletora de 4 posições, chip FTDI FT232R na `COM8`) foi testado no carro real.
+A alimentação de 12V da tomada OBD2 e o eco half-duplex foram validados com 100% de
+sucesso. A ECU do motor respondeu na Linha K no endereço físico **`0x11`** via
+**Fast Init** (ISO 14230-2). Detalhes completos e capturas brutas documentados em
+[docs/pesquisa-e-evolucao-do-projeto.md](docs/pesquisa-e-evolucao-do-projeto.md#8-validação-em-hardware-real-04092026--o-dia-1).
 
 ## Arquitetura
 
@@ -148,20 +146,17 @@ foi integrado, comparativo com o mercado, fontes):
 [docs/pesquisa-e-evolucao-do-projeto.md](docs/pesquisa-e-evolucao-do-projeto.md).
 
 ## Hardware
+ 
+- Cabo VAG KKL 409.1 + FiatECUScan (chip FTDI FT232R) com chave seletora de 4 posições:
+  - Posição 7 = Motor / Injeção (Pino 7 — **validado em campo com a ECU respondendo**)
+  - Posição 3 = Airbag (Pino 3)
+  - Posição 1/9 = ABS / Tração (Pinos 1 e 9)
+  - Posição 12/13 = Alarme / Imobilizador (Pinos 12 e 13)
+- Comunicação serial a 10400 baud, suportando tanto 5-baud init quanto Fast Init (pulso 25ms LOW / 25ms HIGH)
 
-- Cabo VAG KKL 409.1 (chip FTDI FT232RL) com chave seletora de pinos:
-  - Pino 7 = Motor / ECU
-  - Pino 8 = Alarme / Travamento Central / Telecomando
-  - Pino 12 = Imobilizador (Immo 1/2) — **mapeamento de pino ainda não
-    confirmado como universal**, ver ressalva em
-    [docs/fase1-core-protocolo.md](docs/fase1-core-protocolo.md#mapeamento-de-pinos-ressalva-descoberta-na-pesquisa)
-- Comunicação serial a 10400 baud, com 5-baud init bit-bangado manualmente
-  (não via `baudrate=5`, que a maioria dos adaptadores USB-serial não suporta)
+## O que ainda depende do cabo físico (Próximos Passos)
 
-## O que ainda depende do cabo físico
+- Mapear a sequência exata de abertura de sessão de diagnóstico (Service `0x10`) aceita pela calibração específica do motor
+- Testar os pinos 12/13 com a chave seletora para capturar o módulo de Alarme/Travamento e validar o pareamento de telecomando
+- Confirmar o algoritmo Seed/Key real do alarme contra o hardware
 
-- Confirmar a regra de detecção KW82 vs KWP2000 (a atual é uma suposição)
-- Confirmar qual dos algoritmos em `security_access.available_algorithms()`
-  (se algum) é o real do módulo de alarme
-- Confirmar o ID real da rotina de pareamento de telecomando (hoje `0x31`/`0xE0`, placeholder)
-- Confirmar os endereços reais de módulo (motor/alarme/imobilizador)

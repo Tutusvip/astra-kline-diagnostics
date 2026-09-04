@@ -72,30 +72,43 @@ class KW82Frame(FrameCodec):
 
 class KWP2000Frame(FrameCodec):
     """
-    Formato com cabeçalho de tamanho (ISO 14230-2, endereçamento físico):
-    FMT (0x80 | tamanho, ou 0x80 + byte de tamanho explícito se tamanho >= 64),
-    TGT (endereço do módulo), SRC (endereço do tester), payload, checksum.
+    Formato com cabeçalho de tamanho (ISO 14230-2). O bit 0x80 do FMT indica
+    se o endereçamento físico (TGT + SRC) está presente:
+
+    - Com endereçamento (`use_addressing=True`, padrão): FMT (0x80 | tamanho,
+      ou 0x80 + byte de tamanho explícito se tamanho >= 64), TGT (endereço do
+      módulo), SRC (endereço do tester), payload, checksum.
+    - Sem endereçamento (`use_addressing=False`): FMT (tamanho, sem o bit
+      0x80), payload, checksum -- sem TGT/SRC. Confirmado em captura real do
+      motor do Astra G (04/09/2026): a ECU respondeu nos dois formatos
+      dependendo da mensagem, então o parser precisa reconhecer ambos mesmo
+      quando construímos sempre no formato endereçado.
     """
 
-    def __init__(self, target_address: int, source_address: int = 0xF1):
+    def __init__(self, target_address: int, source_address: int = 0xF1, use_addressing: bool = True):
         self.target_address = target_address
         self.source_address = source_address
+        self.use_addressing = use_addressing
 
     def build(self, payload: bytes) -> bytes:
-        fmt = 0x80 | (len(payload) & 0x3F)
-        header = bytes([fmt, self.target_address, self.source_address])
+        fmt_bit = 0x80 if self.use_addressing else 0x00
+        fmt = fmt_bit | (len(payload) & 0x3F)
+        header = bytes([fmt])
+        if self.use_addressing:
+            header += bytes([self.target_address, self.source_address])
         frame_wo_checksum = header + payload
         return frame_wo_checksum + bytes([checksum(frame_wo_checksum)])
 
     def parse(self, raw: bytes) -> ParsedFrame:
-        if len(raw) < 5:
-            raise ValueError("Frame KWP2000 precisa de ao menos 5 bytes")
+        if len(raw) < 3:
+            raise ValueError("Frame KWP2000 precisa de ao menos 3 bytes")
         fmt = raw[0]
+        has_addressing = bool(fmt & 0x80)
         length = fmt & 0x3F
-        offset = 3
+        offset = 3 if has_addressing else 1
         if length == 0:
-            length = raw[3]
-            offset = 4
+            length = raw[offset]
+            offset += 1
         data = raw[offset:offset + length]
         frame_wo_checksum = raw[:-1]
         received_checksum = raw[-1]
@@ -114,6 +127,7 @@ class KWP2000Frame(FrameCodec):
         if not fmt_byte:
             return b""
         fmt = fmt_byte[0]
+        has_addressing = bool(fmt & 0x80)
         length = fmt & 0x3F
         header_and_length_bytes = fmt_byte
         if length == 0:
@@ -122,7 +136,8 @@ class KWP2000Frame(FrameCodec):
                 return header_and_length_bytes
             length = length_byte[0]
             header_and_length_bytes += length_byte
-        remaining = 2 + length + 1  # target + source + payload + checksum
+        address_bytes = 2 if has_addressing else 0
+        remaining = address_bytes + length + 1  # (target + source, se houver) + payload + checksum
         rest = transport.read(remaining, timeout=timeout)
         return header_and_length_bytes + rest
 

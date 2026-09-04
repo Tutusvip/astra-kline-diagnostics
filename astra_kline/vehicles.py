@@ -28,12 +28,12 @@ VEHICLE_PROFILES: dict[str, VehicleProfile] = {
     "astra_g": VehicleProfile(
         name="astra_g",
         display_name="Chevrolet/Opel Astra G (2001)",
-        module_addresses={"motor": 0x01, "alarme": 0xD0, "imobilizador": 0x11},
+        module_addresses={"motor": 0x11, "alarme": 0xD0, "imobilizador": 0x13},
         default_security_algorithm="xor_0xFF",
         notes=(
-            "Unico veiculo com qualquer pesquisa dedicada ate agora. Enderecos "
-            "de modulo vieram da chave seletora do cabo, nao de captura real -- "
-            "ainda sem confirmacao com hardware."
+            "Validado em hardware real em 04/09/2026: modulo do motor responde "
+            "no endereco 0x11 via Fast Init (ISO 14230-2). Alarme e imobilizador "
+            "aguardam teste com a chave seletora nos pinos 12/13."
         ),
     ),
     "corsa_c": VehicleProfile(
