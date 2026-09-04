@@ -13,7 +13,10 @@
 AppId={{B6C2B6C1-6E7D-4B7B-9B7B-ASTRAKLINEDX}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-DefaultDirName={autopf}\{#MyAppName}
+; Instalacao por usuario (sem UAC) -- evita depender de elevacao admin, que
+; nao pode ser concedida interativamente ao reinstalar via script/CI.
+DefaultDirName={localappdata}\Programs\{#MyAppName}
+PrivilegesRequired=lowest
 DefaultGroupName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=dist
