@@ -57,6 +57,15 @@ def test_simulated_transport_write_before_open_raises():
         transport.write(b"\x01")
 
 
+def test_simulated_transport_fast_init_pulse_produces_no_immediate_response():
+    transport = _make_simulated_transport()
+    transport.open()
+    transport.send_fast_init_pulse()
+    # ao contrario do 5-baud init, o pulso do Fast Init nao gera Sync/KeyBytes
+    # imediatos -- a ECU so responde a primeira mensagem real (StartCommunication)
+    assert transport.read(1) == b""
+
+
 def test_uart_frame_levels_for_zero_byte():
     # start bit (baixo) + 8 bits de dados (todos baixos) + stop bit (alto)
     assert _uart_frame_levels(0x00) == [False] + [False] * 8 + [True]
@@ -151,3 +160,22 @@ def test_real_transport_send_wakeup_byte_sleeps_correct_total_duration():
     # 10 bits (start + 8 dados + stop) a BAUD_5_BIT_PERIOD_SECONDS cada,
     # independente de quantos grupos consecutivos foram mesclados.
     assert total_slept == pytest.approx(10 * BAUD_5_BIT_PERIOD_SECONDS)
+
+
+def test_real_transport_send_fast_init_pulse_toggles_break_condition():
+    from astra_kline import timing
+
+    fake_serial = _FakeSerialForWakeup()
+
+    with patch("astra_kline.transport.serial.Serial", return_value=fake_serial), \
+         patch("astra_kline.transport.time.sleep") as sleep_mock:
+        transport = RealSerialTransport(port="COM99")
+        transport.open()
+        transport.send_fast_init_pulse()
+
+    # baixa (break=True) por FAST_INIT_LOW_SECONDS, depois alta (break=False)
+    assert fake_serial.break_condition_history == [True, False]
+    total_slept = sum(call.args[0] for call in sleep_mock.call_args_list)
+    assert total_slept == pytest.approx(
+        timing.FAST_INIT_LOW_SECONDS + timing.FAST_INIT_HIGH_SECONDS + timing.FAST_INIT_SETTLE_SECONDS
+    )

@@ -41,3 +41,11 @@ def test_send_wakeup_byte_logs_as_tx():
     transport, events = _make_logging_transport()
     transport.send_wakeup_byte(0x01)
     assert events[0] == ("TX", bytes([0x01]))
+
+
+def test_send_fast_init_pulse_delegates_without_crashing():
+    # O pulso nao e um byte de dados -- so garante que delega para o
+    # transporte interno sem logar nada bugado (e sem levantar excecao).
+    transport, events = _make_logging_transport()
+    transport.send_fast_init_pulse()
+    assert events == []

@@ -78,6 +78,36 @@ def make_codec(info: ProtocolInfo, target_address: int) -> FrameCodec:
     return KWP2000Frame(target_address=target_address)
 
 
+def fast_init(
+    transport,
+    target_address: int,
+    source_address: int = 0xF1,
+    use_addressing: bool = True,
+) -> tuple[FrameCodec, ProtocolInfo]:
+    """
+    Executa o Fast Init (ISO 14230-4): pulso de wake-up seguido do
+    StartCommunication (Service 0x81). Confirmado em campo (04/09/2026) como
+    o metodo que a ECU do motor do Astra G realmente aceita, ao contrario do
+    5-baud init (`slow_5baud_init`). So existe para KWP2000 -- KW82 nao tem
+    Fast Init.
+
+    `use_addressing` controla se o frame do StartCommunication usa
+    enderecamento fisico (TGT+SRC) ou nao -- a captura real mostrou a ECU
+    respondendo nos dois formatos em momentos diferentes, entao vale tentar
+    `False` se `True` (o padrao) nao funcionar.
+    """
+    codec = KWP2000Frame(target_address=target_address, source_address=source_address, use_addressing=use_addressing)
+    transport.send_fast_init_pulse()
+    parsed = send_and_receive(transport, codec, payload=bytes([0x81]))
+    if len(parsed.payload) < 3 or parsed.payload[0] != 0xC1:
+        raise ProtocolInitError(
+            f"Falha no Fast Init: esperada resposta positiva 0xC1 do StartCommunication, "
+            f"recebido {parsed.payload.hex(' ').upper()}"
+        )
+    kb1, kb2 = parsed.payload[1], parsed.payload[2]
+    return codec, ProtocolInfo(kind=ProtocolKind.KWP2000, kb1=kb1, kb2=kb2)
+
+
 def send_and_receive(
     transport,
     codec: FrameCodec,

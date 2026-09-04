@@ -32,6 +32,15 @@ class SimulatedECU:
         self._state = "AWAITING_KEYBYTE_ACK"
         return bytes([0x55, self.kb1, self.kb2])
 
+    def on_fast_init(self) -> None:
+        """
+        Fast Init (ISO 14230-4): ao contrario do 5-baud init, o pulso de
+        wake-up nao gera uma resposta imediata (sem Sync Byte/KeyBytes) --
+        a ECU so responde quando recebe a primeira mensagem real
+        (StartCommunication, Service 0x81).
+        """
+        self._state = "READY"
+
     def on_bytes(self, data: bytes) -> bytes:
         if self._state == "AWAITING_KEYBYTE_ACK":
             return self._handle_keybyte_ack(data)
@@ -49,6 +58,8 @@ class SimulatedECU:
     def _handle_request(self, raw: bytes) -> bytes:
         parsed = self.codec.parse(raw)
         service = parsed.payload[0]
+        if service == 0x81:  # StartCommunication (Fast Init)
+            return self.codec.build(bytes([0xC1, self.kb1, self.kb2]))
         if service == 0x10:
             session_type = parsed.payload[1] if len(parsed.payload) > 1 else 0
             return self.codec.build(bytes([0x50, session_type]))

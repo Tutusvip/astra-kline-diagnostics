@@ -21,3 +21,13 @@ W5_MIN = 0.300   # tempo mínimo de espera antes de tentar um novo wake-up
 # Timeout usado para "fechar" a leitura de uma resposta KW82 por ausência de novos bytes
 # (KW82 não tem um campo de tamanho explícito no cabeçalho).
 KW82_INTERBYTE_TIMEOUT = 0.020
+
+# ISO 14230-4 (Fast Init) -- confirmado em campo (04/09/2026) que a ECU do
+# motor do Astra G acorda com esse padrão em vez do 5-baud init.
+FAST_INIT_LOW_SECONDS = 0.025   # pulso baixo (Tidle -> Twup low)
+FAST_INIT_HIGH_SECONDS = 0.025  # volta ao alto antes de comecar a transmitir
+# Espera entre o fim do pulso e o primeiro byte do StartCommunication. O
+# valor exato da janela permitida pela ISO 14230-4 nao foi verificado com
+# uma fonte primaria -- este e um valor conservador (mesma ordem de grandeza
+# do pulso) para ser ajustado se a ECU nao responder de forma confiavel.
+FAST_INIT_SETTLE_SECONDS = 0.025

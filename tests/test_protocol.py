@@ -17,6 +17,21 @@ def _kwp2000_setup():
     return transport, codec
 
 
+def test_fast_init_returns_codec_and_protocol_info():
+    codec_for_ecu = KWP2000Frame(target_address=0x11)
+    ecu = SimulatedECU(codec=codec_for_ecu, kb1=0x6B, kb2=0x8F, target_address=0x11)
+    transport = SimulatedTransport(ecu)
+    transport.open()
+
+    codec, info = protocol.fast_init(transport, target_address=0x11)
+
+    assert info.kind is protocol.ProtocolKind.KWP2000
+    assert (info.kb1, info.kb2) == (0x6B, 0x8F)
+
+    parsed = protocol.send_and_receive(transport, codec, payload=bytes([0x1A, 0x80]))
+    assert parsed.payload[0] == 0x5A
+
+
 def test_slow_5baud_init_detects_kwp2000_when_keybytes_differ():
     transport, _ = _kwp2000_setup()
     info = protocol.slow_5baud_init(transport, target_address=0x01)

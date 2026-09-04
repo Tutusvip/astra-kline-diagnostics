@@ -29,6 +29,20 @@ def test_keybyte_ack_ignores_wrong_complement():
     assert ack == b""
 
 
+def test_on_fast_init_produces_no_immediate_response():
+    ecu, _ = _make_ecu()
+    assert ecu.on_fast_init() is None
+
+
+def test_start_communication_after_fast_init_returns_positive_response():
+    ecu, codec = _make_ecu()
+    ecu.on_fast_init()
+    request = codec.build(bytes([0x81]))
+    raw_response = ecu.on_bytes(request)
+    parsed = codec.parse(raw_response)
+    assert parsed.payload == bytes([0xC1, 0x6B, 0x8F])
+
+
 def test_read_dtc_returns_one_fake_dtc():
     ecu, codec = _make_ecu()
     ecu.on_wakeup(0x01)

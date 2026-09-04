@@ -41,3 +41,9 @@ class LoggingTransport(ITransport):
     def send_wakeup_byte(self, address: int) -> None:
         self._on_log("TX", bytes([address]))
         self._inner.send_wakeup_byte(address)
+
+    def send_fast_init_pulse(self) -> None:
+        # O pulso do Fast Init nao e um byte de dados (e so nivel de linha
+        # baixo/alto), entao nao ha um valor de bytes real para logar aqui --
+        # diferente de send_wakeup_byte, que de fato transmite um byte.
+        self._inner.send_fast_init_pulse()

@@ -10,6 +10,8 @@ from typing import Any
 
 import serial
 
+from astra_kline import timing
+
 
 class TransportNotOpenError(RuntimeError):
     """A porta/transporte não foi aberta antes do uso."""
@@ -77,6 +79,10 @@ class ITransport(ABC):
     @abstractmethod
     def send_wakeup_byte(self, address: int) -> None:
         """Executa o wake-up a 5 baud e retorna à velocidade operacional."""
+
+    @abstractmethod
+    def send_fast_init_pulse(self) -> None:
+        """Executa o pulso de wake-up do Fast Init (ISO 14230-4)."""
 
 
 class RealSerialTransport(ITransport):
@@ -153,6 +159,19 @@ class RealSerialTransport(ITransport):
             wakeup_ser.close()
         self.open()
 
+    def send_fast_init_pulse(self) -> None:
+        """
+        Pulso de Fast Init (ISO 14230-4): linha baixa por ~25ms, depois alta
+        por ~25ms. Diferente do 5-baud init, usa a porta ja aberta na
+        velocidade operacional -- e so um pulso de nivel via break_condition,
+        nao uma transmissao bit-a-bit que precise de outro baud rate.
+        """
+        ser = self._require_open()
+        ser.break_condition = True
+        time.sleep(timing.FAST_INIT_LOW_SECONDS)
+        ser.break_condition = False
+        time.sleep(timing.FAST_INIT_HIGH_SECONDS + timing.FAST_INIT_SETTLE_SECONDS)
+
 
 class SimulatedTransport(ITransport):
     """
@@ -199,3 +218,7 @@ class SimulatedTransport(ITransport):
     def send_wakeup_byte(self, address: int) -> None:
         self._require_open()
         self._rx += self._ecu.on_wakeup(address)
+
+    def send_fast_init_pulse(self) -> None:
+        self._require_open()
+        self._ecu.on_fast_init()
