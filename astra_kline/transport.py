@@ -121,6 +121,13 @@ class RealSerialTransport(ITransport):
 
     def write(self, data: bytes) -> None:
         ser = self._require_open()
+        # Descarta qualquer byte que tenha ficado parado no buffer de entrada
+        # de uma leitura anterior que nao tenha drenado tudo (ex.: timeout
+        # parcial). Sem isso, bytes antigos podem ser lidos como se fossem a
+        # resposta da proxima mensagem -- foi exatamente esse bug que
+        # corrompeu o pareamento pedido/resposta numa sessao real de teste
+        # (04/09/2026, scripts fora de protocol.send_and_receive).
+        ser.reset_input_buffer()
         ser.write(data)
         ser.flush()
 

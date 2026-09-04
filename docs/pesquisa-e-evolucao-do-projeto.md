@@ -248,3 +248,38 @@ O cabo físico (VAG KKL 409.1 + FiatECUScan com chave seletora de 4 posições, 
    - Checksums calculados pela ECU bateram com 100% de exatidão matemática, comprovando integridade de sinal.
    - O código `generalReject` (0x10) indica a necessidade de calibrar o tipo de sessão de diagnóstico específico aceito por essa versão de injeção.
 
+### Correção Importante: Pareamento Pedido/Resposta Não Confiável nos Scripts Avulsos
+
+Uma tentativa posterior de reconstruir exatamente qual pedido (TX) gerou cada
+resposta (RX) capturada acima, a partir dos logs brutos dos scripts avulsos em
+`scratch/` (não versionados no repositório), revelou uma inconsistência: **o
+byte que identifica o serviço rejeitado dentro de uma resposta negativa
+KWP2000 (`[0x7F, serviço, código]`) nunca correspondia ao serviço realmente
+enviado na mensagem imediatamente anterior**. Em um dos logs (`task-92.log`),
+três pedidos diferentes (`StartDiagnosticSession`, `ReadECUId 0x90`,
+`ReadECUId 0x80`) retornaram a mesma resposta de 7 bytes, byte a byte
+idêntica — matematicamente impossível se cada resposta fosse gerada
+especificamente para aquele pedido.
+
+**Diagnóstico:** os scripts avulsos não limpavam o buffer de entrada da porta
+serial antes de cada novo envio. Bytes de uma resposta anterior (ou eco não
+totalmente drenado) ficavam parados no buffer do driver/FTDI e eram lidos de
+novo como se fossem a resposta do próximo pedido — um bug clássico de
+gerenciamento de buffer serial, não um problema do protocolo em si.
+
+**O que continua válido:** existe uma ECU real e ativa no endereço `0x11`
+respondendo com frames KWP2000 bem formados (todos os checksums batem 100%
+com a soma módulo 256) ao pulso de Fast Init. **O que não está confirmado:**
+qual serviço específico (`StartCommunication`, `StartDiagnosticSession`,
+`ReadECUId`, etc.) gerou qual resposta — o pareamento fica indeterminado até
+uma nova captura com draining de buffer correto.
+
+**Correção aplicada ao código:** `RealSerialTransport.write()` agora chama
+`reset_input_buffer()` imediatamente antes de cada escrita, descartando
+qualquer lixo de uma leitura anterior que não tenha drenado por completo —
+uma camada extra de segurança, mesmo o fluxo principal
+(`protocol.send_and_receive`) já separando corretamente o dreno do eco da
+leitura da resposta real. Recomendação para a próxima sessão de testes: usar
+`main.py --port COM8 ...` (o pipeline testado do projeto) em vez de scripts
+avulsos, para ter pareamento pedido/resposta confiável desde o início.
+

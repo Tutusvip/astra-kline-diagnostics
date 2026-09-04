@@ -127,6 +127,46 @@ class _FakeSerialForWakeup:
         pass
 
 
+class _FakeSerialForWrite:
+    """Fake minimo que registra a ordem das chamadas (reset x write), para
+    provar que o buffer de entrada e limpo ANTES de escrever cada mensagem."""
+
+    def __init__(self, *args, **kwargs):
+        self.call_order: list[str] = []
+        self.is_open = True
+        self.written: list[bytes] = []
+
+    def reset_input_buffer(self):
+        self.call_order.append("reset_input_buffer")
+
+    def reset_output_buffer(self):
+        pass
+
+    def write(self, data: bytes):
+        self.call_order.append("write")
+        self.written.append(data)
+
+    def flush(self):
+        self.call_order.append("flush")
+
+    def close(self):
+        self.is_open = False
+
+
+def test_real_transport_write_clears_input_buffer_before_writing():
+    fake_serial = _FakeSerialForWrite()
+
+    with patch("astra_kline.transport.serial.Serial", return_value=fake_serial):
+        transport = RealSerialTransport(port="COM99")
+        transport.open()
+        transport.write(bytes([0xAA]))
+
+    # descarta lixo do buffer ANTES de escrever, nao depois -- senao um byte
+    # legitimo que tenha acabado de chegar seria jogado fora por engano
+    assert fake_serial.call_order == ["reset_input_buffer", "reset_input_buffer", "write", "flush"]
+    assert fake_serial.written == [bytes([0xAA])]
+
+
 def test_real_transport_send_wakeup_byte_bitbangs_via_break_condition():
     fake_serial = _FakeSerialForWakeup()
 
