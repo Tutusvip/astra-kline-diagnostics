@@ -97,14 +97,6 @@ class AstraApp(ctk.CTk):
         )
         self.module_menu.pack(side="left", padx=5)
 
-        # "fast" = Fast Init (ISO 14230-4), confirmado em campo para o motor
-        # do Astra G em 04/09/2026. "slow" = 5-baud init (ISO 9141-2),
-        # necessario para KW82 (Fast Init nao existe nesse protocolo).
-        self.init_var = ctk.StringVar(value="fast")
-        ctk.CTkOptionMenu(conn_frame, values=["fast", "slow"], variable=self.init_var, width=80).pack(
-            side="left", padx=5
-        )
-
         self.connect_button = ctk.CTkButton(conn_frame, text="Conectar", command=self._on_connect_clicked)
         self.connect_button.pack(side="left", padx=5)
 
@@ -126,6 +118,15 @@ class AstraApp(ctk.CTk):
             variable=self.show_traffic_var,
             command=self._on_toggle_traffic,
         ).pack(side="right", padx=5)
+
+        # "fast" = Fast Init (ISO 14230-4), confirmado em campo para o motor
+        # do Astra G em 04/09/2026. "slow" = 5-baud init (ISO 9141-2),
+        # necessario para KW82 (Fast Init nao existe nesse protocolo).
+        self.init_var = ctk.StringVar(value="fast")
+        ctk.CTkOptionMenu(actions_frame, values=["fast", "slow"], variable=self.init_var, width=80).pack(
+            side="right", padx=5
+        )
+        ctk.CTkLabel(actions_frame, text="Init:").pack(side="right", padx=(15, 0))
 
         actions = [
             ("Ler ECU ID", self._on_read_ecu_id_clicked),
