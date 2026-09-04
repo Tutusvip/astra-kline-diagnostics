@@ -154,9 +154,29 @@ foi integrado, comparativo com o mercado, fontes):
   - Posição 12/13 = Alarme / Imobilizador (Pinos 12 e 13)
 - Comunicação serial a 10400 baud, suportando tanto 5-baud init quanto Fast Init (pulso 25ms LOW / 25ms HIGH)
 
+## O que já foi implementado a partir do Dia 1 (não precisa mais do cabo pra existir)
+
+- **Fast Init (ISO 14230-4)** — `protocol.fast_init()`, confirmado como o método
+  que o motor aceita. GUI e CLI (`--init fast|slow`) já suportam os dois, com
+  `fast` como padrão.
+- **Correção de bug real no parser KWP2000** — `KWP2000Frame` não decodificava
+  frames sem endereçamento físico (bit `0x80` do FMT zerado), formato que a
+  ECU usou numa das respostas capturadas. Corrigido e testado com os bytes
+  exatos da captura real.
+- Endereço do motor atualizado para `0x11` em `astra_kline/vehicles.py`.
+
 ## O que ainda depende do cabo físico (Próximos Passos)
 
-- Mapear a sequência exata de abertura de sessão de diagnóstico (Service `0x10`) aceita pela calibração específica do motor
+- **Testar `python main.py --sim ...` trocando `--sim` pelo cabo real** (ou o
+  botão Conectar da GUI, "Init: fast") contra o motor de verdade. Importante:
+  as capturas do Dia 1 (`generalReject` para os serviços `0xF0`, `0x82`,
+  `0xFF`) não vieram do nosso `protocol.fast_init()`/`start_diagnostic_session()`
+  — foram de tentativas anteriores (provavelmente do FiatECUScan). Nosso
+  `StartCommunication` (`0x81`) e `StartDiagnosticSession` (`0x10`) ainda não
+  foram testados contra o hardware real nenhuma vez.
+- Se o motor responder `generalReject` (0x10) ao nosso `StartDiagnosticSession`,
+  capturar o request/response real e ajustar o `session_type` em
+  `protocol.DEFAULT_DIAGNOSTIC_SESSION_TYPE` (hoje `0x81`, placeholder)
 - Testar os pinos 12/13 com a chave seletora para capturar o módulo de Alarme/Travamento e validar o pareamento de telecomando
 - Confirmar o algoritmo Seed/Key real do alarme contra o hardware
 
