@@ -1,0 +1,18 @@
+=== Repeticao StartCommunication SEM endereçamento -- 2026-09-05T10:51:32.864306 ===
+Porta: COM8, tentativas: 10
+
+Frame TX (fixo, nao muda com endereco): 01 81 82
+
+[01/10] eco=OK | resp=(sem resposta)
+[02/10] eco=OK | resp=83 00 11 7F 82 10 A5
+[03/10] eco=OK | resp=03 C1 EF 8F 42 <-- POSITIVO!
+[04/10] eco=OK | resp=(sem resposta)
+[05/10] eco=OK | resp=03 7F F0 10 82
+[06/10] eco=OK | resp=03 C1 EF 8F 42 <-- POSITIVO!
+[07/10] eco=OK | resp=(sem resposta)
+[08/10] eco=OK | resp=(sem resposta)
+[09/10] eco=OK | resp=83 00 11 7F F0 10 13
+[10/10] eco=OK | resp=(sem resposta)
+
+Taxa de sucesso: 2/10
+=== Fim ===

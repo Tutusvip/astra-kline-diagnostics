@@ -1,0 +1,62 @@
+=== Captura Airbag (pino 3) -- 2026-09-05T10:43:22.379778 ===
+Porta: COM8
+
+##### Candidato: airbag_0x15 (0x15) #####
+--- Tentativa 1/3 ---
+Frame TX: 81 15 F1 81 08
+Eco RX (+0.1620s): 03 15 F1 81 08
+    !! ECO DIFERENTE DO ENVIADO (possivel corrupcao de bit) !!
+    +5B em t=+0.1948s: 03 7F 15 10 A7
+Resposta completa: 03 7F 15 10 A7 (5 bytes)
+
+--- Tentativa 2/3 ---
+Frame TX: 81 15 F1 81 08
+Eco RX (+0.1610s): 01 15 F1 81 08
+    !! ECO DIFERENTE DO ENVIADO (possivel corrupcao de bit) !!
+    +5B em t=+0.1982s: 03 7F 15 10 A7
+Resposta completa: 03 7F 15 10 A7 (5 bytes)
+
+--- Tentativa 3/3 ---
+Frame TX: 81 15 F1 81 08
+Eco RX (+0.1608s): 81 15 F1 81 08
+Nenhuma resposta recebida (timeout de 2s).
+
+
+##### Candidato: airbag_0x57 (0x57) #####
+--- Tentativa 1/3 ---
+Frame TX: 81 57 F1 81 4A
+Eco RX (+0.1601s): 81 57 F1 81 4A
+    +6B em t=+0.1942s: 83 00 11 7F F8 10
+    +1B em t=+0.2111s: 1B
+Resposta completa: 83 00 11 7F F8 10 1B (7 bytes)
+
+--- Tentativa 2/3 ---
+Frame TX: 81 57 F1 81 4A
+Eco RX (+0.1603s): 81 57 F1 81 4A
+Nenhuma resposta recebida (timeout de 2s).
+
+--- Tentativa 3/3 ---
+Frame TX: 81 57 F1 81 4A
+Eco RX (+0.1608s): 81 57 F1 81 4A
+Nenhuma resposta recebida (timeout de 2s).
+
+
+##### Candidato: controle_motor_0x11 (0x11) #####
+--- Tentativa 1/3 ---
+Frame TX: 81 11 F1 81 04
+Eco RX (+0.1617s): 81 11 F1 81 04
+Nenhuma resposta recebida (timeout de 2s).
+
+--- Tentativa 2/3 ---
+Frame TX: 81 11 F1 81 04
+Eco RX (+0.1609s): 81 11 F1 81 04
+    +7B em t=+0.1982s: 83 00 11 7F 04 10 27
+Resposta completa: 83 00 11 7F 04 10 27 (7 bytes)
+
+--- Tentativa 3/3 ---
+Frame TX: 81 11 F1 81 04
+Eco RX (+0.1619s): 81 11 F1 81 04
+Nenhuma resposta recebida (timeout de 2s).
+
+
+=== Fim da captura ===

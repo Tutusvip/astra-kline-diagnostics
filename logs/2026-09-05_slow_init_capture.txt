@@ -1,0 +1,13 @@
+=== Captura 5-baud (slow) init -- 2026-09-05T10:26:14.219049 ===
+Porta: COM8, alvo: 0x11, tentativas: 3
+
+--- Tentativa 1/3 ---
+[-] Falhou: ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+
+--- Tentativa 2/3 ---
+[-] Falhou: ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+
+--- Tentativa 3/3 ---
+[-] Falhou: ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+
+=== Fim da captura ===

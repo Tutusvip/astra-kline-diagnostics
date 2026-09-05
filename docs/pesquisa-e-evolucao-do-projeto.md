@@ -283,3 +283,86 @@ leitura da resposta real. Recomendação para a próxima sessão de testes: usar
 `main.py --port COM8 ...` (o pipeline testado do projeto) em vez de scripts
 avulsos, para ter pareamento pedido/resposta confiável desde o início.
 
+## 9. Segunda sessão de campo (05/09/2026) — Fast Init funcionando de ponta a ponta
+
+Sessão inteira feita com `main.py`/scripts que usam o pipeline do projeto
+(nunca scripts avulsos), seguindo a recomendação da sessão anterior. Todos os
+logs brutos desta sessão estão em [`logs/`](../logs/) (8 arquivos, timestamps
+05/09/2026, 10:19–11:01).
+
+### Achado 1: byte espúrio `0x00` após todo pulso de Fast Init
+
+Escutando a linha logo após `send_fast_init_pulse()` (sem enviar nada ainda),
+chegava sozinho 1 byte `0x00` em 4/4 tentativas — artefato do próprio driver
+FTDI ao encerrar o `break_condition`, não algo vindo da ECU. Corrigido: um
+`ser.reset_input_buffer()` foi adicionado ao final de `send_fast_init_pulse()`
+(`astra_kline/transport.py`).
+
+### Achado 2: `use_addressing=True` (padrão antigo) nunca recebeu ACK positivo
+
+Em nenhuma tentativa da sessão (motor, alarme, airbag, ABS) o formato de
+frame **com** endereçamento físico (TGT+SRC) recebeu uma resposta positiva ao
+`StartCommunication`. Já o formato **sem** endereçamento (`fmt=0x01, [0x81],
+checksum`) recebeu ACK positivo válido e repetível (`03 C1 EF 8F 42`, mesmos
+KeyBytes sempre) em ~20-50% das tentativas, dependendo do momento — ver
+`logs/2026-09-05_unaddressed_startcommunication_repeat.txt` (2/10) e
+`logs/2026-09-05_fast_init_capture_post_drain_fix.txt`.
+
+**Correção:** `protocol.fast_init()` passou a ter `use_addressing=False` como
+padrão, e ganhou um loop de retry (`max_attempts=8`, padrão): repete o ciclo
+pulso+StartCommunication inteiro do zero até um ACK positivo ou esgotar as
+tentativas, em vez de falhar na primeira tentativa isolada — a taxa de
+sucesso por tentativa individual é baixa, mas repetir o ciclo inteiro várias
+vezes é confiável na prática.
+
+### Achado 3: timeout do eco (`P4_MAX`, 20ms) curto demais pra latência USB real
+
+`send_and_receive` usava `timing.P4_MAX` (0.020s, um valor de norma sobre
+espaçamento *entre bytes que o tester envia*, não sobre round-trip de eco via
+USB) como timeout pra ler o eco de volta. Scripts manuais com timeout de
+0.5s nunca falhavam o eco; com 20ms, `fast_init()` sofria `EchoMismatchError`
+sistemático mesmo com a ECU respondendo normalmente. Corrigido: nova
+constante `timing.ECHO_READ_TIMEOUT = 0.200s`, usada só para essa leitura.
+
+### Achado 4: `DEFAULT_DIAGNOSTIC_SESSION_TYPE` confirmado — era `0x81`, é `0x92`
+
+Com Fast Init já confiável, sobrou testar `StartDiagnosticSession` (Service
+`0x10`) contra vários valores de `session_type` comuns em implementações
+KWP2000 de mercado. Resultado (`logs/2026-09-05_session_type_probe.txt`):
+
+| session_type | Resultado |
+|---|---|
+| 0x81 (valor antigo, placeholder) | Rejeitado (generalReject) |
+| 0x85, 0x86, 0x01, 0x02 | Rejeitado (generalReject) |
+| 0x89 | Fast Init nem completou (timeout) |
+| **0x92** | **ACK positivo (0x50) — confirmado** |
+
+`DEFAULT_DIAGNOSTIC_SESSION_TYPE` atualizado para `0x92`. Também descoberto
+que o `generalReject` (NRC `0x10`) aparece de forma intermitente mesmo
+quando o `session_type` já é o correto (ruído de linha, mesmo padrão do
+Fast Init) — `start_diagnostic_session()` ganhou retry específico para esse
+código (mas não para outras respostas negativas, que continuam sendo
+tratadas como rejeição legítima).
+
+### Resultado no fim da sessão
+
+`main.py --port COM8 --vehicle astra_g --module motor --init fast` completa,
+de forma repetível (às vezes precisa de 2-3 execuções por causa do ruído de
+linha), o Fast Init **e** o StartDiagnosticSession pela primeira vez usando
+100% do código do projeto (nenhum script avulso). `read_ecu_id`/`read_dtcs`
+ainda não têm retry e falharam por timeout nessa mesma sessão — próximo
+passo natural, mas não bloqueante.
+
+### Achado 5: troca de pino da chave seletora não isolou módulos diferentes
+
+Testado alarme/imobilizador (pinos 12/13, endereços candidatos `0x13` e
+`0xD0`) e airbag (pino 3, candidatos `0x15`, `0x57`) e ABS/tração (pinos
+1/9, candidatos `0x03`, `0x28`, `0x18`, `0x01`, `0x58`). Em **todas** as
+posições testadas, quando havia resposta endereçada completa, o campo SRC
+identificava sempre `0x11` (motor) — nunca um módulo diferente. Hipótese
+mais provável: esse Astra G específico só expõe a linha K do motor no
+conector OBD2, e as demais posições da chave seletora (genéricas para várias
+marcas) não correspondem a fiação real desse carro nesses pinos. Não
+verificado com multímetro ainda — ver `logs/2026-09-05_alarme_imob_capture.txt`,
+`logs/2026-09-05_airbag_capture.txt`, `logs/2026-09-05_abs_capture.txt`.
+

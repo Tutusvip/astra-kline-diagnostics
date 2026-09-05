@@ -22,6 +22,15 @@ from astra_kline.framing import FrameCodec, KW82Frame, KWP2000Frame, ParsedFrame
 NRC_BUSY_REPEAT_REQUEST = 0x21
 NRC_RESPONSE_PENDING = 0x78
 
+# generalReject visto de forma intermitente e inconsistente em campo
+# (05/09/2026) mesmo para requisicoes ja confirmadas como aceitas pela ECU
+# (ex.: StartDiagnosticSession com session_type=0x92) -- sintoma de ruido na
+# linha, nao de rejeicao deliberada. Usado so para decidir retry em
+# `start_diagnostic_session`, nao alterado no tratamento geral de
+# `send_and_receive` (onde uma rejeicao pode ser legitima para outros
+# servicos).
+NRC_GENERAL_REJECT = 0x10
+
 
 class ProtocolKind(Enum):
     KW82 = "KW82"
@@ -82,30 +91,46 @@ def fast_init(
     transport,
     target_address: int,
     source_address: int = 0xF1,
-    use_addressing: bool = True,
+    use_addressing: bool = False,
+    max_attempts: int = 8,
 ) -> tuple[FrameCodec, ProtocolInfo]:
     """
     Executa o Fast Init (ISO 14230-4): pulso de wake-up seguido do
-    StartCommunication (Service 0x81). Confirmado em campo (04/09/2026) como
-    o metodo que a ECU do motor do Astra G realmente aceita, ao contrario do
-    5-baud init (`slow_5baud_init`). So existe para KWP2000 -- KW82 nao tem
-    Fast Init.
+    StartCommunication (Service 0x81). Confirmado em campo (04-05/09/2026)
+    como o metodo que a ECU do motor do Astra G realmente aceita, ao
+    contrario do 5-baud init (`slow_5baud_init`). So existe para KWP2000 --
+    KW82 nao tem Fast Init.
 
-    `use_addressing` controla se o frame do StartCommunication usa
-    enderecamento fisico (TGT+SRC) ou nao -- a captura real mostrou a ECU
-    respondendo nos dois formatos em momentos diferentes, entao vale tentar
-    `False` se `True` (o padrao) nao funcionar.
+    `use_addressing=False` (padrao desde 05/09/2026): captura real
+    (logs/2026-09-05_unaddressed_startcommunication_repeat.txt) mostrou que
+    o formato COM enderecamento fisico (TGT+SRC) nunca recebeu um ACK
+    positivo em nenhuma tentativa, enquanto o formato SEM enderecamento
+    recebeu ACK positivo valido (0xC1, KeyBytes consistentes) em ~20% das
+    tentativas -- daí o `max_attempts` alto: o link fisico e nao-confiavel
+    por natureza (mesmo pulso, mesmo request, resultado varia), entao
+    repetimos o ciclo pulso+request inteiro do zero ate um ACK valido ou
+    esgotar as tentativas, em vez de falhar na primeira falha isolada.
     """
     codec = KWP2000Frame(target_address=target_address, source_address=source_address, use_addressing=use_addressing)
-    transport.send_fast_init_pulse()
-    parsed = send_and_receive(transport, codec, payload=bytes([0x81]))
-    if len(parsed.payload) < 3 or parsed.payload[0] != 0xC1:
-        raise ProtocolInitError(
-            f"Falha no Fast Init: esperada resposta positiva 0xC1 do StartCommunication, "
-            f"recebido {parsed.payload.hex(' ').upper()}"
-        )
-    kb1, kb2 = parsed.payload[1], parsed.payload[2]
-    return codec, ProtocolInfo(kind=ProtocolKind.KWP2000, kb1=kb1, kb2=kb2)
+    last_error: Exception | None = None
+    for _attempt in range(max_attempts):
+        transport.send_fast_init_pulse()
+        try:
+            parsed = send_and_receive(transport, codec, payload=bytes([0x81]))
+        except (KLineTimeoutError, EchoMismatchError, NegativeResponseError) as err:
+            last_error = err
+            continue
+        if len(parsed.payload) < 3 or parsed.payload[0] != 0xC1:
+            last_error = ProtocolInitError(
+                f"Resposta inesperada do StartCommunication: {parsed.payload.hex(' ').upper()}"
+            )
+            continue
+        kb1, kb2 = parsed.payload[1], parsed.payload[2]
+        return codec, ProtocolInfo(kind=ProtocolKind.KWP2000, kb1=kb1, kb2=kb2)
+
+    raise ProtocolInitError(
+        f"Falha no Fast Init apos {max_attempts} tentativas. Ultimo erro: {last_error}"
+    )
 
 
 def send_and_receive(
@@ -131,7 +156,7 @@ def send_and_receive(
         frame = codec.build(payload)
         transport.write(frame)
 
-        echo = transport.read(len(frame), timeout=timing.P4_MAX)
+        echo = transport.read(len(frame), timeout=timing.ECHO_READ_TIMEOUT)
         if echo != frame:
             raise EchoMismatchError(expected=frame, received=echo)
 
@@ -164,14 +189,15 @@ def send_and_receive(
     raise NegativeResponseError(NRC_BUSY_REPEAT_REQUEST)
 
 
-# Service 0x10 StartDiagnosticSession. 0x81 e o tipo de sessao "standard"
-# mais comum em implementacoes KWP2000 de mercado (GM incluida), mas o valor
-# exato usado pelos modulos do Astra e um PLACEHOLDER ate termos captura real.
-DEFAULT_DIAGNOSTIC_SESSION_TYPE = 0x81
+# Service 0x10 StartDiagnosticSession. Confirmado em campo (05/09/2026,
+# logs/2026-09-05_session_type_probe.txt) contra a ECU do motor do Astra G
+# (0x11): 0x92 recebeu ACK positivo (0x50); todos os outros valores comuns
+# testados (0x81, 0x85, 0x86, 0x01, 0x02) foram rejeitados com generalReject.
+DEFAULT_DIAGNOSTIC_SESSION_TYPE = 0x92
 
 
 def start_diagnostic_session(
-    transport, codec: FrameCodec, session_type: int = DEFAULT_DIAGNOSTIC_SESSION_TYPE
+    transport, codec: FrameCodec, session_type: int = DEFAULT_DIAGNOSTIC_SESSION_TYPE, max_attempts: int = 5
 ) -> None:
     """
     Envia StartDiagnosticSession (Service 0x10). Muitas ECUs KWP2000 reais
@@ -179,8 +205,31 @@ def start_diagnostic_session(
     Security Access, etc.) -- sem ela, alguns modulos respondem
     negativamente ou simplesmente ignoram os comandos seguintes. Baseado no
     fluxo real de conexao usado pelo freediag (diag_l2_iso14230.c).
+
+    `max_attempts` > 1 porque a captura real em campo (05/09/2026) mostrou o
+    link Fast Init deste veiculo perdendo respostas por completo em boa
+    parte das tentativas (mesmo pedido, mesmo estado) -- mesmo padrao que
+    justificou o retry em `fast_init`. Reenvia do zero em KLineTimeoutError
+    e em generalReject (NRC_GENERAL_REJECT): esse ultimo apareceu de forma
+    intermitente mesmo com o `session_type` ja confirmado como aceito pela
+    ECU (0x92), sintoma de ruido na linha -- outros codigos de resposta
+    negativa (ex.: securityAccessDenied) continuam propagando na hora, sem
+    retry, por serem rejeicoes legitimas.
     """
-    send_and_receive(transport, codec, payload=bytes([0x10, session_type]))
+    last_error: Exception | None = None
+    for _attempt in range(max_attempts):
+        try:
+            send_and_receive(transport, codec, payload=bytes([0x10, session_type]))
+            return
+        except KLineTimeoutError as err:
+            last_error = err
+        except NegativeResponseError as err:
+            if err.code != NRC_GENERAL_REJECT:
+                raise
+            last_error = err
+    raise KLineTimeoutError(
+        f"StartDiagnosticSession sem resposta apos {max_attempts} tentativas. Ultimo erro: {last_error}"
+    )
 
 
 def send_tester_present(transport, codec: FrameCodec) -> None:

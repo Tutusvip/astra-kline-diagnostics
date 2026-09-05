@@ -1,0 +1,25 @@
+=== Probe de session_type -- 2026-09-05T11:01:03.026131 ===
+
+0x81: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x81: [-] Rejeitado -- Resposta negativa do modulo, codigo de erro: 0x10
+0x85: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x85: [-] Rejeitado -- Resposta negativa do modulo, codigo de erro: 0x10
+0x86: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x86: [-] Rejeitado -- Resposta negativa do modulo, codigo de erro: 0x10
+0x89: fast_init FALHOU -- Falha no Fast Init apos 10 tentativas. Ultimo erro: Nenhuma resposta recebida do modulo dentro do tempo esperado (P2).
+0x92: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x92: [+++] SUCESSO! StartDiagnosticSession aceito.
+0x01: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x01: [-] Rejeitado -- Resposta negativa do modulo, codigo de erro: 0x10
+0x02: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x02: [-] Rejeitado -- Resposta negativa do modulo, codigo de erro: 0x10
+0x03: fast_init OK (KB1=0xEF, KB2=0x8F)
+0x03: EchoMismatchError ao tentar -- esperado 02 10 03 15, recebido 06 10 03 15
+       (script interrompido aqui -- 0x92 ja tinha sido confirmado como aceito antes disso)
+
+=== Conclusao ===
+session_type = 0x92 foi o unico valor testado que recebeu resposta POSITIVA
+(0x50) do StartDiagnosticSession (Service 0x10) na ECU do motor (0x11, Fast
+Init, KeyBytes 0xEF/0x8F). Todos os outros valores testados (0x81, 0x85,
+0x86, 0x01, 0x02) foram rejeitados com generalReject (0x7F/0x10). 0x89 nem
+chegou a completar o fast_init (timeout).

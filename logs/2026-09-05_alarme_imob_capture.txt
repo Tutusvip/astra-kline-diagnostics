@@ -1,0 +1,40 @@
+=== Captura Alarme/Imobilizador (pinos 12/13) -- 2026-09-05T10:39:56.995957 ===
+Porta: COM8
+
+##### Candidato: imobilizador (0x13) #####
+--- Tentativa 1/3 ---
+Frame TX: 81 13 F1 81 06
+Eco RX (+0.1612s): 81 13 F1 81 06
+Nenhuma resposta recebida (timeout de 2s).
+
+--- Tentativa 2/3 ---
+Frame TX: 81 13 F1 81 06
+Eco RX (+0.1605s): 81 13 F1 81 06
+Nenhuma resposta recebida (timeout de 2s).
+
+--- Tentativa 3/3 ---
+Frame TX: 81 13 F1 81 06
+Eco RX (+0.1607s): 81 13 F1 81 06
+Nenhuma resposta recebida (timeout de 2s).
+
+
+##### Candidato: alarme (0xD0) #####
+--- Tentativa 1/3 ---
+Frame TX: 81 D0 F1 81 C3
+Eco RX (+0.1608s): 81 D0 F1 81 C3
+    +7B em t=+0.1976s: 83 00 11 7F F0 10 13
+Resposta completa: 83 00 11 7F F0 10 13 (7 bytes)
+
+--- Tentativa 2/3 ---
+Frame TX: 81 D0 F1 81 C3
+Eco RX (+0.1601s): 81 D0 F1 81 C3
+Nenhuma resposta recebida (timeout de 2s).
+
+--- Tentativa 3/3 ---
+Frame TX: 81 D0 F1 81 C3
+Eco RX (+0.1602s): 81 D0 F1 81 C3
+    +7B em t=+0.1927s: 83 00 11 7F F8 10 1B
+Resposta completa: 83 00 11 7F F8 10 1B (7 bytes)
+
+
+=== Fim da captura ===

@@ -178,6 +178,11 @@ class RealSerialTransport(ITransport):
         time.sleep(timing.FAST_INIT_LOW_SECONDS)
         ser.break_condition = False
         time.sleep(timing.FAST_INIT_HIGH_SECONDS + timing.FAST_INIT_SETTLE_SECONDS)
+        # O fim do break_condition gera um byte espurio (0x00) no buffer de
+        # entrada em toda captura real feita (logs/2026-09-05_fast_init_capture.txt)
+        # -- artefato do driver FTDI ao encerrar o break, nao um byte vindo da
+        # ECU. Descartado aqui, antes que o proximo write() precise disso.
+        ser.reset_input_buffer()
 
 
 class SimulatedTransport(ITransport):
