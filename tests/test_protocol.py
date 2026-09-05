@@ -146,6 +146,32 @@ def test_start_diagnostic_session_retries_after_timeouts_then_succeeds():
     assert codec.read_response_calls == 3
 
 
+def test_send_and_receive_with_retry_retries_after_timeout_then_succeeds():
+    real_codec = KWP2000Frame(target_address=0x01)
+    responses = [b"", b"", _build_positive(real_codec)]
+    codec = _ScriptedCodec(real_codec, responses)
+    transport = _EchoTransport()
+
+    parsed = protocol.send_and_receive_with_retry(
+        transport, codec, payload=bytes([0x1A, 0x80]), max_attempts=5
+    )
+
+    assert parsed.payload[0] == 0x5A
+    assert codec.read_response_calls == 3
+
+
+def test_send_and_receive_with_retry_does_not_retry_legitimate_negative_response():
+    real_codec = KWP2000Frame(target_address=0x01)
+    responses = [_build_negative(real_codec, 0x35)]  # invalidKey
+    codec = _ScriptedCodec(real_codec, responses)
+    transport = _EchoTransport()
+
+    with pytest.raises(NegativeResponseError):
+        protocol.send_and_receive_with_retry(transport, codec, payload=bytes([0x1A, 0x80]))
+
+    assert codec.read_response_calls == 1
+
+
 def test_start_diagnostic_session_retries_after_general_reject_then_succeeds():
     real_codec = KWP2000Frame(target_address=0x01)
     responses = [

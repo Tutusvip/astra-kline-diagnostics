@@ -17,12 +17,12 @@ class DTC:
 
 
 def read_ecu_id(transport, codec: FrameCodec) -> str:
-    parsed = protocol.send_and_receive(transport, codec, payload=bytes([0x1A, 0x80]))
+    parsed = protocol.send_and_receive_with_retry(transport, codec, payload=bytes([0x1A, 0x80]))
     return parsed.payload[1:].decode("ascii", errors="replace")
 
 
 def read_dtcs(transport, codec: FrameCodec) -> list[DTC]:
-    parsed = protocol.send_and_receive(transport, codec, payload=bytes([0x18, 0x00]))
+    parsed = protocol.send_and_receive_with_retry(transport, codec, payload=bytes([0x18, 0x00]))
     data = parsed.payload
     count = data[1]
     dtcs = []

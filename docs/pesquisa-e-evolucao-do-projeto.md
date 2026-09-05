@@ -350,8 +350,69 @@ tratadas como rejeição legítima).
 de forma repetível (às vezes precisa de 2-3 execuções por causa do ruído de
 linha), o Fast Init **e** o StartDiagnosticSession pela primeira vez usando
 100% do código do projeto (nenhum script avulso). `read_ecu_id`/`read_dtcs`
-ainda não têm retry e falharam por timeout nessa mesma sessão — próximo
-passo natural, mas não bloqueante.
+falharam por timeout nessa mesma sessão (sem retry na hora) — corrigido
+depois no mesmo dia, ver "Retry generalizado" abaixo.
+
+### Retry generalizado (`send_and_receive_with_retry`)
+
+Extraída a lógica de retry do `start_diagnostic_session` para uma função
+compartilhada, `protocol.send_and_receive_with_retry()`, que repete o ciclo
+inteiro em `KLineTimeoutError`, `EchoMismatchError` (corrupção de eco vista
+em campo, ex.: `02` lido como `06`) e `NRC_GENERAL_REJECT` intermitente,
+sem retry para outras respostas negativas (rejeições legítimas). Aplicado
+também a `services.read_ecu_id` e `services.read_dtcs`.
+
+### Degradação ao longo da sessão — hipótese de tensão de bateria
+
+Na segunda metade da sessão (após ~40min com ignição ligada e motor
+desligado), a taxa de sucesso do Fast Init caiu visivelmente (de ~50% para
+quase 0% em alguns momentos), incluindo falhas que antes não aconteciam.
+Hipótese mais provável: queda de tensão da bateria por tempo prolongado com
+ignição ligada sem o motor rodar, degradando a margem de sinal na Linha K.
+Não confirmado com multímetro ainda.
+
+### Pesquisa externa (05/09/2026) — validação e próximas melhorias
+
+Pesquisa na internet buscando confirmar/contestar as hipóteses de hoje:
+
+- **Endereçamento e timing confirmados por fonte externa independente**: uma
+  referência de Fast Init em ECU GM/Opel usa exatamente `TGT=0x11, SRC=0xF1`
+  e o mesmo timing 25ms/25ms que já usávamos — confirma que a abordagem
+  geral está correta, não é acaso.
+- **O formato COM endereçamento é o documentado como padrão** nessa mesma
+  referência, o que contrasta com nosso achado de hoje (formato SEM
+  endereçamento respondendo com mais frequência). Leitura mais provável:
+  o link ruidoso corrompe o frame maior (5 bytes, com TGT+SRC) com mais
+  frequência que o menor (3 bytes) — não que o endereçamento esteja errado.
+  **Ação tomada:** `fast_init()` agora alterna entre os dois formatos a
+  cada tentativa em vez de insistir só num, maximizando a chance total de
+  sucesso.
+- **`generalReject` (NRC `0x10`) é documentado como um "fallback genérico
+  sem detalhe"**, citado como sintoma típico de condição elétrica marginal
+  (tensão, timing) quando aparece de forma intermitente — consistente com o
+  que vimos.
+- **Cabos clone KKL 409.1 baratos são um problema conhecido e documentado**:
+  chips FTDI falsificados (funcionam em baixa velocidade mas geram
+  corrupção) e pull-up resistor fraco na Linha K (padrão exige 510Ω para
+  +12V) são citados como causas comuns de falha intermitente. Capacitância
+  de cabo/fiação longa é citada como "causa nº1 de falha intermitente de
+  K-Line em oficinas".
+- **Melhoria de baixo custo, sem código, ainda não aplicada**: o driver
+  FTDI usa por padrão um "latency timer" de 16ms, que pode ser reduzido
+  para 1-2ms no Gerenciador de Dispositivos do Windows (porta COM8 →
+  Propriedades → Configurações Avançadas). Reduz a variação de tempo que
+  contribuiu para os timeouts/corrupção de eco vistos hoje.
+
+**Recomendações para a próxima sessão, em ordem de esforço:**
+1. Testar com o motor ligado (bateria carregando) antes de qualquer outra
+   mudança — hipótese nº1 para a degradação de hoje.
+2. Baixar o Latency Timer da porta COM8 para 1-2ms no Windows.
+3. Verificar visualmente/com multímetro se os pinos 3, 12/13 e 1/9 do OBD2
+   têm sinal (achado 5) — sem isso, continuar testando esses módulos é
+   esforço perdido se a fiação simplesmente não existir nesses pinos.
+4. Se a instabilidade persistir mesmo com bateria boa, considerar um
+   resistor pull-up externo (510Ω para +12V) na Linha K como próximo
+   experimento de hardware.
 
 ### Achado 5: troca de pino da chave seletora não isolou módulos diferentes
 
