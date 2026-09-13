@@ -207,6 +207,24 @@ _ASTRA_G_SAMPLE_PARTS = [
         "tools": [_TOOL_SOCKET_SET, _TOOL_COOLANT_TESTER],
     },
     {
+        "name": "Oleo de cambio manual 75W85",
+        "part_code": None,
+        "size_description": "1 litro",
+        "category": "cambio",
+        "notes": "Marcas comuns: AcDelco, Motul. Astra usa cerca de 2 litros no total.",
+        "avg_price_brl": 140.00,  # faixa encontrada: R$139,99-150
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Coxim do motor (lado direito)",
+        "part_code": None,
+        "size_description": None,
+        "category": "motor",
+        "notes": "Serve Astra 1.8/2.0 1999-2011, tambem Vectra/Zafira. Preco varia de R$137 a R$900 dependendo da marca/modelo.",
+        "avg_price_brl": 170.00,
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
         "name": "Fluido de freio DOT4",
         "part_code": None,
         "size_description": "500ml",

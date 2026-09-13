@@ -53,11 +53,13 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         ("Bomba d'agua", None, Decimal("112.99"), "Kit teste de arrefecimento (tampa/vazamento)", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
+        ("Coxim do motor (lado direito)", None, Decimal("170.00"), "Jogo de soquetes", None),
         ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Jogo de soquetes", None),
         ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Torquimetro", None),
         ("Filtro de oleo", "55594651", Decimal("17.00"), "Chave de filtro de oleo", None),
         ("Fluido de freio DOT4", None, Decimal("30.00"), "Sangrador de freio manual", None),
         ("Motor de partida", None, Decimal("181.90"), "Jogo de soquetes", None),
+        ("Oleo de cambio manual 75W85", None, Decimal("140.00"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Torquimetro", None),
         ("Radiador", "Visconde RV-12575", Decimal("450.00"), "Kit teste de arrefecimento (tampa/vazamento)", None),
@@ -130,4 +132,4 @@ def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_
         parts_using_socket_set = cur.fetchone()[0]
 
     assert socket_set_count == 1
-    assert parts_using_socket_set == 11
+    assert parts_using_socket_set == 13
