@@ -29,3 +29,9 @@ CREATE TABLE IF NOT EXISTS part_tools (
     tool_id     INTEGER NOT NULL REFERENCES tools(id),
     PRIMARY KEY (part_id, tool_id)
 );
+
+-- ADD COLUMN IF NOT EXISTS mantem apply_schema() idempotente tanto pra
+-- bancos novos (coluna ja nasce junto com CREATE TABLE acima, esta linha
+-- e um no-op) quanto pra bancos existentes de antes desta mudanca.
+ALTER TABLE parts ADD COLUMN IF NOT EXISTS avg_price_brl NUMERIC(10, 2);
+ALTER TABLE tools ADD COLUMN IF NOT EXISTS avg_price_brl NUMERIC(10, 2);

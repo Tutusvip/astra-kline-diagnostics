@@ -21,10 +21,28 @@ def seed_vehicles(conn) -> None:
     conn.commit()
 
 
-# Primeiras entradas reais do catalogo, pesquisadas e cruzadas entre fontes
-# de pecas originais (nao inventadas) -- ver commit para as fontes. Ambas
-# especificas do motor 1.6 16V (X16XEL) do Astra G; outras motorizacoes
-# (1.8/2.0) usam codigos diferentes, por isso a ressalva no `notes`.
+# Ferramentas reutilizadas por mais de uma peca (definidas uma unica vez,
+# referenciadas por nome abaixo) -- exatamente o cenario de "uma chave
+# serve varias pecas" que motivou a tabela de ligacao part_tools em vez de
+# um FK direto entre parts e tools.
+_TOOL_TORQUE_WRENCH = {
+    "name": "Torquimetro",
+    "size_description": None,
+    "tool_type": "estalo, encaixe 3/8 ou 1/2",
+    "avg_price_brl": 450.00,  # faixa Gedore/Tramontina profissional: R$400-600
+}
+_TOOL_SOCKET_SET = {
+    "name": "Jogo de soquetes",
+    "size_description": None,
+    "tool_type": "jogo, encaixe 1/2, aco cromo-vanadio",
+    "avg_price_brl": 180.00,  # faixa Tramontina/Gedore: R$74-280
+}
+
+# Precos e codigos pesquisados e cruzados entre fontes de pecas/ferramentas
+# reais (Mercado Livre, Loja do Mecanico, lojas de pecas GM) em 13/09/2026
+# -- nao inventados, ver commit para as fontes. Vela e filtro sao
+# especificos do motor 1.6 16V (X16XEL) do Astra G; correia e pastilha
+# valem para 1.8/2.0 8V tambem (ver `notes` de cada peca).
 _ASTRA_G_SAMPLE_PARTS = [
     {
         "name": "Vela de ignicao",
@@ -32,11 +50,15 @@ _ASTRA_G_SAMPLE_PARTS = [
         "size_description": "16mm",
         "category": "motor",
         "notes": "Especifico do motor 1.6 16V (X16XEL). Equivalentes: Bosch 0 242 235 666, NGK 7956.",
-        "tool": {
-            "name": "Chave de vela 16mm",
-            "size_description": "16mm",
-            "tool_type": "soquete profundo hexagonal",
-        },
+        "avg_price_brl": 19.00,
+        "tools": [
+            {
+                "name": "Chave de vela 16mm",
+                "size_description": "16mm",
+                "tool_type": "soquete profundo hexagonal",
+                "avg_price_brl": 33.90,
+            },
+        ],
     },
     {
         "name": "Filtro de oleo",
@@ -44,11 +66,33 @@ _ASTRA_G_SAMPLE_PARTS = [
         "size_description": None,
         "category": "motor",
         "notes": "Codigo OEM GM/Opel para o Astra G.",
-        "tool": {
-            "name": "Chave de filtro de oleo",
-            "size_description": None,
-            "tool_type": "cinta/garra",
-        },
+        "avg_price_brl": 17.00,
+        "tools": [
+            {
+                "name": "Chave de filtro de oleo",
+                "size_description": None,
+                "tool_type": "cinta/garra",
+                "avg_price_brl": 209.99,
+            },
+        ],
+    },
+    {
+        "name": "Correia dentada (kit com tensor)",
+        "part_code": "93353848+90570371",
+        "size_description": None,
+        "category": "motor",
+        "notes": "Kit GM original (tensor 93353848 + correia 90570371) para 1.8/2.0 8V. Troca recomendada entre 40.000-60.000km.",
+        "avg_price_brl": 250.00,  # faixa encontrada: R$215-325
+        "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Pastilha de freio dianteira (jogo)",
+        "part_code": None,
+        "size_description": None,
+        "category": "freios",
+        "notes": "Preco varia bastante por marca (TRW, Bosch, ACDelco, Frasle); valor abaixo e a media entre elas.",
+        "avg_price_brl": 120.00,  # faixa encontrada: R$41-249
+        "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
     },
 ]
 
@@ -60,6 +104,11 @@ def _get_or_create(cur, table: str, lookup: dict, extra_fields: dict) -> int:
     cria com `lookup | extra_fields` se nao existir. Usado para manter
     `seed_sample_parts` idempotente sem exigir constraints novas no
     schema ja aprovado na Task 2.
+
+    `lookup` nunca deve conter um valor None: `coluna = NULL` nunca da
+    match em SQL (NULL = NULL e NULL, nao TRUE), o que quebraria a
+    idempotencia -- por isso pecas sem `part_code` (ex.: pastilha de
+    freio) sao identificadas por nome, nao por codigo.
     """
     where = " AND ".join(f"{col} = %s" for col in lookup)
     cur.execute(f"SELECT id FROM {table} WHERE {where}", tuple(lookup.values()))
@@ -81,8 +130,10 @@ def seed_sample_parts(conn) -> None:
     """
     Popula um primeiro conjunto de pecas/ferramentas reais (pesquisadas,
     nao inventadas) para o astra_g, para validar o fluxo completo
-    peca->ferramenta antes de catalogar o restante do veiculo. Idempotente:
-    rodar mais de uma vez nao duplica peca, ferramenta nem vinculo.
+    peca->ferramenta antes de catalogar o restante do veiculo -- incluindo
+    o caso de uma mesma ferramenta (ex.: torquimetro) servindo mais de uma
+    peca. Idempotente: rodar mais de uma vez nao duplica peca, ferramenta
+    nem vinculo.
     """
     with conn.cursor() as cur:
         cur.execute("SELECT id FROM vehicles WHERE slug = %s", ("astra_g",))
@@ -92,33 +143,35 @@ def seed_sample_parts(conn) -> None:
             part_id = _get_or_create(
                 cur,
                 "parts",
-                lookup={"vehicle_id": vehicle_id, "part_code": entry["part_code"]},
+                lookup={"vehicle_id": vehicle_id, "name": entry["name"]},
                 extra_fields={
-                    "name": entry["name"],
+                    "part_code": entry["part_code"],
                     "size_description": entry["size_description"],
                     "category": entry["category"],
                     "notes": entry["notes"],
+                    "avg_price_brl": entry["avg_price_brl"],
                 },
             )
 
-            tool = entry["tool"]
-            tool_id = _get_or_create(
-                cur,
-                "tools",
-                lookup={"name": tool["name"]},
-                extra_fields={
-                    "size_description": tool["size_description"],
-                    "tool_type": tool["tool_type"],
-                },
-            )
+            for tool in entry["tools"]:
+                tool_id = _get_or_create(
+                    cur,
+                    "tools",
+                    lookup={"name": tool["name"]},
+                    extra_fields={
+                        "size_description": tool["size_description"],
+                        "tool_type": tool["tool_type"],
+                        "avg_price_brl": tool["avg_price_brl"],
+                    },
+                )
 
-            cur.execute(
-                "SELECT 1 FROM part_tools WHERE part_id = %s AND tool_id = %s",
-                (part_id, tool_id),
-            )
-            if cur.fetchone() is None:
                 cur.execute(
-                    "INSERT INTO part_tools (part_id, tool_id) VALUES (%s, %s)",
+                    "SELECT 1 FROM part_tools WHERE part_id = %s AND tool_id = %s",
                     (part_id, tool_id),
                 )
+                if cur.fetchone() is None:
+                    cur.execute(
+                        "INSERT INTO part_tools (part_id, tool_id) VALUES (%s, %s)",
+                        (part_id, tool_id),
+                    )
     conn.commit()

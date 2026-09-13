@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from astra_kline.vehicles import VEHICLE_PROFILES
 
 
@@ -29,18 +31,57 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT p.name, p.part_code, t.name, t.size_description
+            SELECT p.name, p.part_code, p.avg_price_brl, t.name, t.size_description
             FROM part_tools pt
             JOIN parts p ON p.id = pt.part_id
             JOIN tools t ON t.id = pt.tool_id
             JOIN vehicles v ON v.id = p.vehicle_id
             WHERE v.slug = 'astra_g'
-            ORDER BY p.name
+            ORDER BY p.name, t.name
             """
         )
         rows = cur.fetchall()
 
     assert rows == [
-        ("Filtro de oleo", "55594651", "Chave de filtro de oleo", None),
-        ("Vela de ignicao", "95519058", "Chave de vela 16mm", "16mm"),
+        ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
+        ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
+        ("Filtro de oleo", "55594651", Decimal("17.00"), "Chave de filtro de oleo", None),
+        ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Jogo de soquetes", None),
+        ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Torquimetro", None),
+        ("Vela de ignicao", "95519058", Decimal("19.00"), "Chave de vela 16mm", "16mm"),
+    ]
+
+
+def test_seed_sample_parts_reuses_shared_tools_across_parts(clean_catalog_schema):
+    """
+    Torquimetro e Jogo de soquetes servem tanto pra correia dentada quanto
+    pra pastilha de freio -- exatamente o cenario de "uma chave serve
+    varias pecas" que motivou a tabela de ligacao part_tools em vez de um
+    FK direto. Cada ferramenta deve existir uma unica vez em `tools`.
+    """
+    from catalog.seed import seed_sample_parts, seed_vehicles
+
+    conn = clean_catalog_schema
+    seed_vehicles(conn)
+    seed_sample_parts(conn)
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM tools WHERE name = 'Torquimetro'")
+        torque_wrench_count = cur.fetchone()[0]
+
+        cur.execute(
+            """
+            SELECT p.name FROM part_tools pt
+            JOIN parts p ON p.id = pt.part_id
+            JOIN tools t ON t.id = pt.tool_id
+            WHERE t.name = 'Torquimetro'
+            ORDER BY p.name
+            """
+        )
+        parts_using_torque_wrench = [row[0] for row in cur.fetchall()]
+
+    assert torque_wrench_count == 1
+    assert parts_using_torque_wrench == [
+        "Correia dentada (kit com tensor)",
+        "Pastilha de freio dianteira (jogo)",
     ]
