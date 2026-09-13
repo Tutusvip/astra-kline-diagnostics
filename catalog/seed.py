@@ -286,6 +286,24 @@ _ASTRA_G_SAMPLE_PARTS = [
         "tools": [],
     },
     {
+        "name": "Palheta do limpador de para-brisa (par)",
+        "part_code": None,
+        "size_description": None,
+        "category": "carroceria",
+        "notes": "Marcas comuns: Bosch, Dyna, Vetor. Troca manual, sem ferramenta.",
+        "avg_price_brl": 50.00,  # faixa encontrada: R$22,73-78,99
+        "tools": [],
+    },
+    {
+        "name": "Lampada de farol H7",
+        "part_code": None,
+        "size_description": "H7",
+        "category": "carroceria",
+        "notes": "Marcas comuns: Philips, Osram. Preco varia bastante por linha (padrao, Blue Vision, Crystal Vision). Troca manual, sem ferramenta.",
+        "avg_price_brl": 40.00,  # faixa encontrada: R$30-79 (padrao/Blue Vision)
+        "tools": [],
+    },
+    {
         "name": "Fluido de freio DOT4",
         "part_code": None,
         "size_description": "500ml",

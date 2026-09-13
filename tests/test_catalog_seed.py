@@ -144,9 +144,10 @@ def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_
 
 def test_seed_sample_parts_allows_a_part_with_no_tools(clean_catalog_schema):
     """
-    Filtro de cabine nao exige ferramenta nenhuma (acesso pelo
-    porta-luvas) -- confirma que `entry["tools"] = []` funciona: a peca e
-    salva normalmente, so nao aparece em nenhum vinculo de part_tools.
+    Filtro de cabine, palheta e lampada de farol nao exigem ferramenta
+    nenhuma (trocas manuais) -- confirma que `entry["tools"] = []`
+    funciona: a peca e salva normalmente, so nao aparece em nenhum
+    vinculo de part_tools.
     """
     from catalog.seed import seed_sample_parts, seed_vehicles
 
@@ -164,7 +165,11 @@ def test_seed_sample_parts_allows_a_part_with_no_tools(clean_catalog_schema):
             """
             SELECT COUNT(*) FROM part_tools pt
             JOIN parts p ON p.id = pt.part_id
-            WHERE p.name = 'Filtro de cabine (ar condicionado)'
+            WHERE p.name IN (
+                'Filtro de cabine (ar condicionado)',
+                'Palheta do limpador de para-brisa (par)',
+                'Lampada de farol H7'
+            )
             """
         )
         tool_link_count = cur.fetchone()[0]
