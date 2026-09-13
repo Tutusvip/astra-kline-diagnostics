@@ -43,6 +43,9 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         rows = cur.fetchall()
 
     assert rows == [
+        ("Amortecedor dianteiro (unidade)", "93300947", Decimal("350.00"), "Compressor de mola", None),
+        ("Amortecedor dianteiro (unidade)", "93300947", Decimal("350.00"), "Jogo de soquetes", None),
+        ("Bieleta da barra estabilizadora", None, Decimal("85.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
         ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Jogo de soquetes", None),
@@ -51,6 +54,7 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         ("Fluido de freio DOT4", None, Decimal("30.00"), "Sangrador de freio manual", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Torquimetro", None),
+        ("Terminal de direcao", None, Decimal("180.00"), "Jogo de soquetes", None),
         ("Vela de ignicao", "95519058", Decimal("19.00"), "Chave de vela 16mm", "16mm"),
     ]
 
@@ -89,3 +93,32 @@ def test_seed_sample_parts_reuses_shared_tools_across_parts(clean_catalog_schema
         "Disco de freio dianteiro (par)",
         "Pastilha de freio dianteira (jogo)",
     ]
+
+
+def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_schema):
+    """
+    Jogo de soquetes e a ferramenta mais reaproveitada do catalogo ate
+    agora (motor, freios e suspensao todos usam) -- outra confirmacao real
+    do cenario "uma ferramenta serve varias pecas".
+    """
+    from catalog.seed import seed_sample_parts, seed_vehicles
+
+    conn = clean_catalog_schema
+    seed_vehicles(conn)
+    seed_sample_parts(conn)
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM tools WHERE name = 'Jogo de soquetes'")
+        socket_set_count = cur.fetchone()[0]
+
+        cur.execute(
+            """
+            SELECT COUNT(*) FROM part_tools pt
+            JOIN tools t ON t.id = pt.tool_id
+            WHERE t.name = 'Jogo de soquetes'
+            """
+        )
+        parts_using_socket_set = cur.fetchone()[0]
+
+    assert socket_set_count == 1
+    assert parts_using_socket_set == 6

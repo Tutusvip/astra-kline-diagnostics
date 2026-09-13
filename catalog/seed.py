@@ -104,6 +104,41 @@ _ASTRA_G_SAMPLE_PARTS = [
         "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
     },
     {
+        "name": "Amortecedor dianteiro (unidade)",
+        "part_code": "93300947",
+        "size_description": None,
+        "category": "suspensao",
+        "notes": "Codigo GM (lado esquerdo, Astra 2002-2011). Aftermarket comum: Monroe GP32277/SP040. Preco varia bastante por marca (original vs Monroe/Cofap/KYB).",
+        "avg_price_brl": 350.00,
+        "tools": [
+            {
+                "name": "Compressor de mola",
+                "size_description": None,
+                "tool_type": "encolhedor de molas, par de garras",
+                "avg_price_brl": 240.00,
+            },
+            _TOOL_SOCKET_SET,
+        ],
+    },
+    {
+        "name": "Terminal de direcao",
+        "part_code": None,
+        "size_description": None,
+        "category": "suspensao",
+        "notes": "Serve lado direito e esquerdo (Astra/Zafira/Vectra). Preco varia bastante por marca/qualidade (original, paralelo, recondicionado).",
+        "avg_price_brl": 180.00,  # faixa encontrada: R$50-350
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Bieleta da barra estabilizadora",
+        "part_code": None,
+        "size_description": None,
+        "category": "suspensao",
+        "notes": "Preco varia por marca.",
+        "avg_price_brl": 85.00,
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
         "name": "Fluido de freio DOT4",
         "part_code": None,
         "size_description": "500ml",
