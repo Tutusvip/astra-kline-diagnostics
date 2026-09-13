@@ -6,3 +6,17 @@ services:
     volumes:
       - .:/app
     working_dir: /app
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: astra
+      POSTGRES_PASSWORD: astra
+      POSTGRES_DB: astra_catalog
+    ports:
+      - "5432:5432"
+    volumes:
+      - astra_catalog_data:/var/lib/postgresql/data
+
+volumes:
+  astra_catalog_data:
