@@ -5,3 +5,9 @@ __pycache__/
 build/
 dist/
 *.spec
+
+# Dados pessoais/credenciais do usuario -- NUNCA versionar (CPF, RENAVAM,
+# endereco, chaves de API). Ver aviso de seguranca na sessao de 13/09/2026.
+infromações carro
+informações carro
+.env

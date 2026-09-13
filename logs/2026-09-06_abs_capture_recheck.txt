@@ -1,0 +1,29 @@
+=== Captura ABS/Tracao (pinos 1/9) -- 2026-09-06T14:06:05.966161 ===
+Porta: COM8
+
+##### 1. Escuta passiva (5s, sem enviar nada) #####
+    Nada recebido nos 5s de escuta passiva.
+
+##### 2. Fast Init -- varios enderecos candidatos #####
+  0x03 [addressed] TX=81 03 F1 81 F6 | eco=OK | resp=(sem resposta)
+  0x03 [unaddressed] TX=01 81 82 | eco=OK | resp=(sem resposta)
+  0x28 [addressed] TX=81 28 F1 81 1B | eco=OK | resp=03 7F F0 10 82
+  0x28 [unaddressed] TX=01 81 82 | eco=OK | resp=(sem resposta)
+  0x18 [addressed] TX=81 18 F1 81 0B | eco=OK | resp=83 00 11 7F 14 10 37
+  0x18 [unaddressed] TX=01 81 82 | eco=OK | resp=03 C1 EF 8F 42
+  0x01 [addressed] TX=81 01 F1 81 F4 | eco=OK | resp=(sem resposta)
+  0x01 [unaddressed] TX=01 81 82 | eco=OK | resp=83 00 11 7F FF 10 22
+  0x58 [addressed] TX=81 58 F1 81 4B | eco=OK | resp=83 00 11 7F 60 10 83
+  0x58 [unaddressed] TX=01 81 82 | eco=OK | resp=(sem resposta)
+  0x11 [addressed] TX=81 11 F1 81 04 | eco=DIFERENTE (01 11 F1 81 04) | resp=83 00 11 7F 11 10 34
+  0x11 [unaddressed] TX=01 81 82 | eco=OK | resp=03 C1 EF 8F 42
+
+##### 3. 5-baud (slow) init -- varios enderecos candidatos #####
+  0x03: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+  0x28: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+  0x18: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+  0x01: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+  0x58: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+  0x11: [-] ProtocolInitError: Falha no 5-baud init: esperado Sync Byte 0x55, recebido 
+
+=== Fim da captura ===
