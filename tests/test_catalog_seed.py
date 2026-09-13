@@ -51,6 +51,8 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         ("Bieleta da barra estabilizadora", None, Decimal("85.00"), "Jogo de soquetes", None),
         ("Bomba d'agua", None, Decimal("112.99"), "Jogo de soquetes", None),
         ("Bomba d'agua", None, Decimal("112.99"), "Kit teste de arrefecimento (tampa/vazamento)", None),
+        ("Catalisador", "Tuper 16605 (CTGMN042T)", Decimal("900.00"), "Jogo de soquetes", None),
+        ("Compressor do ar condicionado", None, Decimal("1550.00"), "Kit recarga de gas R134a (com manifold)", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
         ("Correia do alternador (poli-V)", "6PK1790", Decimal("70.00"), "Jogo de soquetes", None),
@@ -137,4 +139,35 @@ def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_
         parts_using_socket_set = cur.fetchone()[0]
 
     assert socket_set_count == 1
-    assert parts_using_socket_set == 16
+    assert parts_using_socket_set == 17
+
+
+def test_seed_sample_parts_allows_a_part_with_no_tools(clean_catalog_schema):
+    """
+    Filtro de cabine nao exige ferramenta nenhuma (acesso pelo
+    porta-luvas) -- confirma que `entry["tools"] = []` funciona: a peca e
+    salva normalmente, so nao aparece em nenhum vinculo de part_tools.
+    """
+    from catalog.seed import seed_sample_parts, seed_vehicles
+
+    conn = clean_catalog_schema
+    seed_vehicles(conn)
+    seed_sample_parts(conn)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT part_code, avg_price_brl FROM parts WHERE name = 'Filtro de cabine (ar condicionado)'"
+        )
+        row = cur.fetchone()
+
+        cur.execute(
+            """
+            SELECT COUNT(*) FROM part_tools pt
+            JOIN parts p ON p.id = pt.part_id
+            WHERE p.name = 'Filtro de cabine (ar condicionado)'
+            """
+        )
+        tool_link_count = cur.fetchone()[0]
+
+    assert row == ("Tecfil ACP001", Decimal("230.00"))
+    assert tool_link_count == 0

@@ -252,6 +252,40 @@ _ASTRA_G_SAMPLE_PARTS = [
         "tools": [_TOOL_SOCKET_SET],
     },
     {
+        "name": "Catalisador",
+        "part_code": "Tuper 16605 (CTGMN042T)",
+        "size_description": None,
+        "category": "escapamento",
+        "notes": "Astra 2.0 8V/16V 1998-2008. Preco varia bastante por marca/loja (encontrado entre R$708 e R$1380).",
+        "avg_price_brl": 900.00,
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Compressor do ar condicionado",
+        "part_code": None,
+        "size_description": None,
+        "category": "ar_condicionado",
+        "notes": "Astra 1.8/2.0/2.4, tambem serve Vectra. Preco encontrado e de unidades recondicionadas/usadas; original novo pode ser mais caro.",
+        "avg_price_brl": 1550.00,  # faixa encontrada: R$1495-1683
+        "tools": [
+            {
+                "name": "Kit recarga de gas R134a (com manifold)",
+                "size_description": None,
+                "tool_type": "manifold + mangueiras + gas",
+                "avg_price_brl": 200.00,  # faixa encontrada: R$190,95-319,90
+            },
+        ],
+    },
+    {
+        "name": "Filtro de cabine (ar condicionado)",
+        "part_code": "Tecfil ACP001",
+        "size_description": None,
+        "category": "ar_condicionado",
+        "notes": "Astra 1999-2011. Nao exige ferramenta (acesso pelo porta-luvas). Preco encontrado (~R$230) pode incluir instalacao.",
+        "avg_price_brl": 230.00,
+        "tools": [],
+    },
+    {
         "name": "Fluido de freio DOT4",
         "part_code": None,
         "size_description": "500ml",
