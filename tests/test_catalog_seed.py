@@ -45,7 +45,10 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
     assert rows == [
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
+        ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Jogo de soquetes", None),
+        ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Torquimetro", None),
         ("Filtro de oleo", "55594651", Decimal("17.00"), "Chave de filtro de oleo", None),
+        ("Fluido de freio DOT4", None, Decimal("30.00"), "Sangrador de freio manual", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Torquimetro", None),
         ("Vela de ignicao", "95519058", Decimal("19.00"), "Chave de vela 16mm", "16mm"),
@@ -83,5 +86,6 @@ def test_seed_sample_parts_reuses_shared_tools_across_parts(clean_catalog_schema
     assert torque_wrench_count == 1
     assert parts_using_torque_wrench == [
         "Correia dentada (kit com tensor)",
+        "Disco de freio dianteiro (par)",
         "Pastilha de freio dianteira (jogo)",
     ]

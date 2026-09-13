@@ -94,6 +94,31 @@ _ASTRA_G_SAMPLE_PARTS = [
         "avg_price_brl": 120.00,  # faixa encontrada: R$41-249
         "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
     },
+    {
+        "name": "Disco de freio dianteiro (par)",
+        "part_code": "19349217",
+        "size_description": "256mm ventilado",
+        "category": "freios",
+        "notes": "ACDelco, par ventilado 256mm, para Astra 1999-2011. Tambem existe versao 280mm (ex.: Hipper HF25E 93339127) para outras versoes.",
+        "avg_price_brl": 180.00,  # faixa encontrada: R$109-216
+        "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Fluido de freio DOT4",
+        "part_code": None,
+        "size_description": "500ml",
+        "category": "freios",
+        "notes": "Preco varia por marca (ATE, ACDelco etc.); valor abaixo e a media entre elas.",
+        "avg_price_brl": 30.00,  # faixa encontrada: R$15,50-59
+        "tools": [
+            {
+                "name": "Sangrador de freio manual",
+                "size_description": None,
+                "tool_type": "bomba manual a vacuo",
+                "avg_price_brl": 150.00,  # faixa encontrada: R$19-520, muito ampla; ~150 e um modelo manual decente
+            },
+        ],
+    },
 ]
 
 
