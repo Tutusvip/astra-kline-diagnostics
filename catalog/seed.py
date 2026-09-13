@@ -83,6 +83,33 @@ _ASTRA_G_SAMPLE_PARTS = [
         ],
     },
     {
+        "name": "Filtro de ar",
+        "part_code": "Tecfil ARL8840",
+        "size_description": None,
+        "category": "motor",
+        "notes": "Equivalente Wega FAP7007. Serve Astra/Vectra/Zafira.",
+        "avg_price_brl": 100.00,  # faixa encontrada: R$45-250
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Correia do alternador (poli-V)",
+        "part_code": "6PK1790",
+        "size_description": None,
+        "category": "motor",
+        "notes": "Com ar-condicionado e sem direcao hidraulica assistida eletricamente. Marcas comuns: Continental, ContiTech, Dayco, Gates.",
+        "avg_price_brl": 70.00,  # faixa encontrada: R$40,90-288,71, comum ~R$70-79
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Kit de embreagem completo (com atuador)",
+        "part_code": "LUK 621 3066 09",
+        "size_description": None,
+        "category": "motor",
+        "notes": "Astra/Vectra/Zafira 2.0 8V 2008-2011. Preco varia de R$210 a R$1198 dependendo da marca/versao.",
+        "avg_price_brl": 650.00,  # baseado em 2 anuncios reais: R$638 e R$676,69
+        "tools": [_TOOL_SOCKET_SET, _TOOL_TORQUE_WRENCH],
+    },
+    {
         "name": "Correia dentada (kit com tensor)",
         "part_code": "93353848+90570371",
         "size_description": None,
