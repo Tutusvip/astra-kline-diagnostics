@@ -139,6 +139,41 @@ _ASTRA_G_SAMPLE_PARTS = [
         "tools": [_TOOL_SOCKET_SET],
     },
     {
+        "name": "Bateria automotiva 60Ah",
+        "part_code": None,
+        "size_description": "60Ah",
+        "category": "eletrica",
+        "notes": "Marcas comuns: Moura, Heliar, Bosch. Preco costuma incluir sistema de troca (entrega da usada).",
+        "avg_price_brl": 500.00,  # faixa encontrada: R$450-650
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Alternador 120A",
+        "part_code": "93322958",
+        "size_description": "120A",
+        "category": "eletrica",
+        "notes": "GM original, Astra 2.0 1999-2005. Tambem existe versao Bosch (codigos 0124515082/0124515186/0124515112/0124515109) para outras versoes/anos.",
+        "avg_price_brl": 450.00,  # baseado em anuncio real de R$484,98 (usado/recondicionado)
+        "tools": [
+            {
+                "name": "Multimetro/alicate amperimetro",
+                "size_description": None,
+                "tool_type": "medicao eletrica",
+                "avg_price_brl": 150.00,
+            },
+            _TOOL_SOCKET_SET,
+        ],
+    },
+    {
+        "name": "Motor de partida",
+        "part_code": None,
+        "size_description": None,
+        "category": "eletrica",
+        "notes": "Preco de referencia encontrado para motor de partida generico compativel com Astra/Blazer/Monza/Vectra.",
+        "avg_price_brl": 181.90,
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
         "name": "Fluido de freio DOT4",
         "part_code": None,
         "size_description": "500ml",

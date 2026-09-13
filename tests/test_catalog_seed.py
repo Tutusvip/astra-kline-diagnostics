@@ -43,8 +43,11 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         rows = cur.fetchall()
 
     assert rows == [
+        ("Alternador 120A", "93322958", Decimal("450.00"), "Jogo de soquetes", None),
+        ("Alternador 120A", "93322958", Decimal("450.00"), "Multimetro/alicate amperimetro", None),
         ("Amortecedor dianteiro (unidade)", "93300947", Decimal("350.00"), "Compressor de mola", None),
         ("Amortecedor dianteiro (unidade)", "93300947", Decimal("350.00"), "Jogo de soquetes", None),
+        ("Bateria automotiva 60Ah", None, Decimal("500.00"), "Jogo de soquetes", None),
         ("Bieleta da barra estabilizadora", None, Decimal("85.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Jogo de soquetes", None),
         ("Correia dentada (kit com tensor)", "93353848+90570371", Decimal("250.00"), "Torquimetro", None),
@@ -52,6 +55,7 @@ def test_seed_sample_parts_links_astra_g_parts_to_their_tools(clean_catalog_sche
         ("Disco de freio dianteiro (par)", "19349217", Decimal("180.00"), "Torquimetro", None),
         ("Filtro de oleo", "55594651", Decimal("17.00"), "Chave de filtro de oleo", None),
         ("Fluido de freio DOT4", None, Decimal("30.00"), "Sangrador de freio manual", None),
+        ("Motor de partida", None, Decimal("181.90"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Jogo de soquetes", None),
         ("Pastilha de freio dianteira (jogo)", None, Decimal("120.00"), "Torquimetro", None),
         ("Terminal de direcao", None, Decimal("180.00"), "Jogo de soquetes", None),
@@ -121,4 +125,4 @@ def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_
         parts_using_socket_set = cur.fetchone()[0]
 
     assert socket_set_count == 1
-    assert parts_using_socket_set == 6
+    assert parts_using_socket_set == 9
