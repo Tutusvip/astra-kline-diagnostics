@@ -42,3 +42,32 @@ def _reset_app_state(request):
     app_instance._on_vehicle_changed()
     app_instance.init_var.set("fast")
     yield
+
+
+import psycopg
+
+
+@pytest.fixture(scope="session")
+def db_connection():
+    from catalog.db import get_connection
+
+    try:
+        conn = get_connection()
+    except psycopg.OperationalError as err:
+        pytest.skip(
+            "Postgres nao disponivel -- rode 'docker compose up -d postgres' "
+            f"antes de rodar os testes de catalogo: {err}"
+        )
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def clean_catalog_schema(db_connection):
+    from catalog.apply_schema import apply_schema
+
+    with db_connection.cursor() as cur:
+        cur.execute("DROP TABLE IF EXISTS part_tools, parts, tools, vehicles CASCADE")
+    db_connection.commit()
+    apply_schema(db_connection)
+    yield db_connection

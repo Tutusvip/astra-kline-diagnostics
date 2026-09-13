@@ -1,4 +1,4 @@
 pyserial>=3.5
 pytest>=8.0
 customtkinter>=5.2
-psycopg2-binary>=2.9
+psycopg[binary]>=3.1

@@ -11,12 +11,12 @@ do `astra_kline/vehicles.py` existente.
 **Architecture:** Pacote Python novo `catalog/`, independente de
 `astra_kline/` (só lê `VEHICLE_PROFILES` de lá pra popular `vehicles`).
 Postgres roda via `docker-compose.yml` (serviço novo `postgres`), acessado
-via `psycopg2` com parâmetros de conexão vindos de variáveis de ambiente
+via `psycopg` (v3) com parâmetros de conexão vindos de variáveis de ambiente
 (defaults locais), para que apontar pra um banco remoto no futuro seja só
 mudança de configuração. Schema aplicado via SQL puro (`catalog/schema.sql`),
 sem framework de migration nesta fase.
 
-**Tech Stack:** Python 3.12, Postgres 16 (Docker), psycopg2-binary, pytest
+**Tech Stack:** Python 3.12, Postgres 16 (Docker), psycopg[binary] (v3), pytest
 (testes de integração reais contra o Postgres, sem mocks).
 
 **Spec:** [docs/superpowers/specs/2026-09-13-catalogo-pecas-ferramentas-design.md](../specs/2026-09-13-catalogo-pecas-ferramentas-design.md)
@@ -38,7 +38,7 @@ sem framework de migration nesta fase.
 - Modify: `requirements.txt`
 
 **Interfaces:**
-- Produces: um Postgres acessível em `localhost:5432`, banco `astra_catalog`, usuário/senha `astra`/`astra` — usado por todas as tasks seguintes.
+- Produces: um Postgres acessível em `localhost:55432`, banco `astra_catalog`, usuário/senha `astra`/`astra` — usado por todas as tasks seguintes.
 
 - [ ] **Step 1: Adicionar o serviço `postgres` ao `docker-compose.yml`**
 
@@ -61,7 +61,7 @@ services:
       POSTGRES_PASSWORD: astra
       POSTGRES_DB: astra_catalog
     ports:
-      - "5432:5432"
+      - "55432:5432"
     volumes:
       - astra_catalog_data:/var/lib/postgresql/data
 
@@ -77,13 +77,13 @@ Conteúdo final do arquivo:
 pyserial>=3.5
 pytest>=8.0
 customtkinter>=5.2
-psycopg2-binary>=2.9
+psycopg[binary]>=3.1
 ```
 
 - [ ] **Step 3: Instalar a dependência nova**
 
 Run: `pip install -r requirements.txt`
-Expected: `psycopg2-binary` instalado sem erro.
+Expected: `psycopg[binary]` instalado sem erro.
 
 - [ ] **Step 4: Subir o Postgres e verificar que está saudável**
 
@@ -117,9 +117,9 @@ git commit -m "feat: adiciona servico Postgres ao docker-compose para o catalogo
 - Test: `tests/test_catalog_schema.py`
 
 **Interfaces:**
-- Consumes: Postgres rodando em `localhost:5432` (Task 1).
+- Consumes: Postgres rodando em `localhost:55432` (Task 1).
 - Produces:
-  - `catalog.db.get_connection() -> psycopg2.extensions.connection`
+  - `catalog.db.get_connection() -> psycopg.Connection`
   - `catalog.apply_schema.apply_schema(conn) -> None`
   - fixture pytest `db_connection` (session-scoped, em `conftest.py`)
   - fixture pytest `clean_catalog_schema` (function-scoped, em `conftest.py`) — usada por todas as tasks de teste seguintes.
@@ -129,7 +129,7 @@ git commit -m "feat: adiciona servico Postgres ao docker-compose para o catalogo
 Adicionar ao final de `conftest.py` (mantendo o conteúdo já existente):
 
 ```python
-import psycopg2
+import psycopg
 
 
 @pytest.fixture(scope="session")
@@ -138,7 +138,7 @@ def db_connection():
 
     try:
         conn = get_connection()
-    except psycopg2.OperationalError as err:
+    except psycopg.OperationalError as err:
         pytest.skip(
             "Postgres nao disponivel -- rode 'docker compose up -d postgres' "
             f"antes de rodar os testes de catalogo: {err}"
@@ -233,13 +233,13 @@ tocar no codigo que usa a conexao.
 """
 import os
 
-import psycopg2
+import psycopg
 
 
 def get_connection():
-    return psycopg2.connect(
+    return psycopg.connect(
         host=os.environ.get("CATALOG_DB_HOST", "localhost"),
-        port=os.environ.get("CATALOG_DB_PORT", "5432"),
+        port=os.environ.get("CATALOG_DB_PORT", "55432"),
         dbname=os.environ.get("CATALOG_DB_NAME", "astra_catalog"),
         user=os.environ.get("CATALOG_DB_USER", "astra"),
         password=os.environ.get("CATALOG_DB_PASSWORD", "astra"),
@@ -344,10 +344,10 @@ Adicionar a `tests/test_catalog_schema.py`:
 
 ```python
 def test_part_requires_valid_vehicle_id(clean_catalog_schema):
-    import psycopg2
+    import psycopg
 
     conn = clean_catalog_schema
-    with pytest.raises(psycopg2.errors.ForeignKeyViolation):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO parts (vehicle_id, name) VALUES (%s, %s)",
@@ -369,7 +369,7 @@ Adicionar a `tests/test_catalog_schema.py`:
 
 ```python
 def test_part_tools_rejects_duplicate_pair(clean_catalog_schema):
-    import psycopg2
+    import psycopg
 
     conn = clean_catalog_schema
     with conn.cursor() as cur:
@@ -391,7 +391,7 @@ def test_part_tools_rejects_duplicate_pair(clean_catalog_schema):
         )
     conn.commit()
 
-    with pytest.raises(psycopg2.errors.UniqueViolation):
+    with pytest.raises(psycopg.errors.UniqueViolation):
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO part_tools (part_id, tool_id) VALUES (%s, %s)",
