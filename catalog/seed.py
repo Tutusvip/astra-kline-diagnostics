@@ -37,6 +37,12 @@ _TOOL_SOCKET_SET = {
     "tool_type": "jogo, encaixe 1/2, aco cromo-vanadio",
     "avg_price_brl": 180.00,  # faixa Tramontina/Gedore: R$74-280
 }
+_TOOL_COOLANT_TESTER = {
+    "name": "Kit teste de arrefecimento (tampa/vazamento)",
+    "size_description": None,
+    "tool_type": "bomba pressurizadora + adaptadores",
+    "avg_price_brl": 600.00,  # faixa Kitest/Vonder: R$499-850
+}
 
 # Precos e codigos pesquisados e cruzados entre fontes de pecas/ferramentas
 # reais (Mercado Livre, Loja do Mecanico, lojas de pecas GM) em 13/09/2026
@@ -172,6 +178,33 @@ _ASTRA_G_SAMPLE_PARTS = [
         "notes": "Preco de referencia encontrado para motor de partida generico compativel com Astra/Blazer/Monza/Vectra.",
         "avg_price_brl": 181.90,
         "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Radiador",
+        "part_code": "Visconde RV-12575",
+        "size_description": None,
+        "category": "arrefecimento",
+        "notes": "Serve Astra e Zafira 1999-2010. Tambem existe versao Valeo (~R$340) e outras marcas (Behr, Delphi, Mahle).",
+        "avg_price_brl": 450.00,  # faixa encontrada: R$340-579
+        "tools": [_TOOL_COOLANT_TESTER],
+    },
+    {
+        "name": "Valvula termostatica",
+        "part_code": None,
+        "size_description": None,
+        "category": "arrefecimento",
+        "notes": "Especifico do motor 2.0. Preco varia por marca.",
+        "avg_price_brl": 70.00,  # faixa encontrada: R$57-405 (405 provavelmente inclui carcaca)
+        "tools": [_TOOL_SOCKET_SET, _TOOL_COOLANT_TESTER],
+    },
+    {
+        "name": "Bomba d'agua",
+        "part_code": None,
+        "size_description": None,
+        "category": "arrefecimento",
+        "notes": "Serve Astra/Vectra/Zafira/Blazer/Omega/S10 2.0/2.2 8V (ex.: Schadek 20036).",
+        "avg_price_brl": 112.99,
+        "tools": [_TOOL_SOCKET_SET, _TOOL_COOLANT_TESTER],
     },
     {
         "name": "Fluido de freio DOT4",
