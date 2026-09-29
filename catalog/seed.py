@@ -351,20 +351,19 @@ def _get_or_create(cur, table: str, lookup: dict, extra_fields: dict) -> int:
     return cur.fetchone()[0]
 
 
-def seed_sample_parts(conn) -> None:
+def _seed_parts_for_vehicle(conn, vehicle_slug: str, parts_data: list[dict]) -> None:
     """
-    Popula um primeiro conjunto de pecas/ferramentas reais (pesquisadas,
-    nao inventadas) para o astra_g, para validar o fluxo completo
-    peca->ferramenta antes de catalogar o restante do veiculo -- incluindo
-    o caso de uma mesma ferramenta (ex.: torquimetro) servindo mais de uma
-    peca. Idempotente: rodar mais de uma vez nao duplica peca, ferramenta
-    nem vinculo.
+    Popula peças/ferramentas de `parts_data` para o veículo `vehicle_slug`
+    (já precisa existir em `vehicles`, ver `seed_vehicles`). Compartilhada
+    por todos os `seed_*_parts` de veículo específico -- a mesma lógica de
+    idempotência (`_get_or_create`) vale pra qualquer veículo, só muda a
+    lista de peças.
     """
     with conn.cursor() as cur:
-        cur.execute("SELECT id FROM vehicles WHERE slug = %s", ("astra_g",))
+        cur.execute("SELECT id FROM vehicles WHERE slug = %s", (vehicle_slug,))
         vehicle_id = cur.fetchone()[0]
 
-        for entry in _ASTRA_G_SAMPLE_PARTS:
+        for entry in parts_data:
             part_id = _get_or_create(
                 cur,
                 "parts",
@@ -400,3 +399,64 @@ def seed_sample_parts(conn) -> None:
                         (part_id, tool_id),
                     )
     conn.commit()
+
+
+def seed_sample_parts(conn) -> None:
+    """Popula as peças/ferramentas reais pesquisadas para o astra_g."""
+    _seed_parts_for_vehicle(conn, "astra_g", _ASTRA_G_SAMPLE_PARTS)
+
+
+# Precos e codigos pesquisados em fontes brasileiras (Mercado Livre, Loja do
+# Mecanico, lojas de pecas GM) em 29/09/2026 -- nao inventados, nao
+# reaproveitados do Astra G (mesmo quando a peca e conceitualmente parecida,
+# o codigo/preco real do Corsa C e diferente e foi pesquisado a parte).
+_CORSA_C_SAMPLE_PARTS = [
+    {
+        "name": "Filtro de oleo",
+        "part_code": None,
+        "size_description": None,
+        "category": "motor",
+        "notes": "Serve Corsa/Celta/Prisma/Agile 1.0/1.4 8V 2000-2016. Marcas comuns: Wega, Fram, Mahle, Tecfil.",
+        "avg_price_brl": 20.00,  # faixa encontrada: R$14-30,40
+        "tools": [
+            {
+                "name": "Chave de filtro de oleo",
+                "size_description": None,
+                "tool_type": "cinta/garra",
+                "avg_price_brl": 209.99,
+            },
+        ],
+    },
+    {
+        "name": "Jogo de velas de ignicao (4un)",
+        "part_code": "NGK BPR6EYD",
+        "size_description": None,
+        "category": "motor",
+        "notes": "Corsa/Celta 1.0/1.4/1.8 8V. Vendido como jogo de 4 velas, nao unidade.",
+        "avg_price_brl": 72.00,  # anuncio real: R$71,99 (jogo)
+        "tools": [_TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Kit correia dentada + tensor",
+        "part_code": None,
+        "size_description": None,
+        "category": "motor",
+        "notes": "Corsa 1.0/1.4/1.6 8V. Preco varia bastante por marca (Gates, Dayco, Zen, original GM).",
+        "avg_price_brl": 150.00,  # faixa encontrada: R$98,88-245,58
+        "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
+    },
+    {
+        "name": "Pastilha de freio dianteira (jogo)",
+        "part_code": None,
+        "size_description": None,
+        "category": "freios",
+        "notes": "Corsa 1.0/1.4/1.8 1997-2012. Preco varia por marca (Cobreq, Jurid, TRW, Frasle); alguns modelos tem alarme de desgaste (mais caros).",
+        "avg_price_brl": 45.00,  # faixa encontrada: R$34-107 (comum ~R$40-60)
+        "tools": [_TOOL_TORQUE_WRENCH, _TOOL_SOCKET_SET],
+    },
+]
+
+
+def seed_corsa_c_parts(conn) -> None:
+    """Popula as peças/ferramentas reais pesquisadas para o corsa_c."""
+    _seed_parts_for_vehicle(conn, "corsa_c", _CORSA_C_SAMPLE_PARTS)

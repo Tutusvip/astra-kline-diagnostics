@@ -142,6 +142,45 @@ def test_seed_sample_parts_socket_set_is_shared_across_many_parts(clean_catalog_
     assert parts_using_socket_set == 17
 
 
+def test_seed_corsa_c_parts_does_not_touch_astra_g_parts(clean_catalog_schema):
+    """
+    Cada veiculo tem seu catalogo separado, mesmo quando as duas listas
+    de seed rodam no mesmo banco -- confirma a decisao de design de nao
+    deduplicar pecas entre veiculos.
+    """
+    from catalog.seed import seed_corsa_c_parts, seed_sample_parts, seed_vehicles
+
+    conn = clean_catalog_schema
+    seed_vehicles(conn)
+    seed_sample_parts(conn)  # astra_g
+    seed_corsa_c_parts(conn)
+    seed_corsa_c_parts(conn)  # roda 2x de proposito, para provar idempotencia
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT p.name, p.avg_price_brl FROM parts p
+            JOIN vehicles v ON v.id = p.vehicle_id
+            WHERE v.slug = 'corsa_c'
+            ORDER BY p.name
+            """
+        )
+        corsa_parts = cur.fetchall()
+
+        cur.execute(
+            "SELECT COUNT(*) FROM parts p JOIN vehicles v ON v.id = p.vehicle_id WHERE v.slug = 'astra_g'"
+        )
+        astra_part_count = cur.fetchone()[0]
+
+    assert corsa_parts == [
+        ("Filtro de oleo", Decimal("20.00")),
+        ("Jogo de velas de ignicao (4un)", Decimal("72.00")),
+        ("Kit correia dentada + tensor", Decimal("150.00")),
+        ("Pastilha de freio dianteira (jogo)", Decimal("45.00")),
+    ]
+    assert astra_part_count == 25  # inalterado pelo seed do corsa_c
+
+
 def test_seed_sample_parts_allows_a_part_with_no_tools(clean_catalog_schema):
     """
     Filtro de cabine, palheta e lampada de farol nao exigem ferramenta
