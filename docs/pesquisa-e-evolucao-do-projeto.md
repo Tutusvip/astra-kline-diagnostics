@@ -427,3 +427,54 @@ marcas) não correspondem a fiação real desse carro nesses pinos. Não
 verificado com multímetro ainda — ver `logs/2026-09-05_alarme_imob_capture.txt`,
 `logs/2026-09-05_airbag_capture.txt`, `logs/2026-09-05_abs_capture.txt`.
 
+## 10. Teste em campo — Chevrolet Corsa C 2009 (19-20/09/2026)
+
+Teste real com o mesmo cabo KKL 409.1, perfil `corsa_c` (placeholder total
+em `vehicles.py`, endereços nunca pesquisados especificamente). Resultado:
+**mais de 150 tentativas, nas 4 posições da chave seletora (7, 3, 12/13,
+1/9), nos 3 módulos do perfil (motor, alarme, imobilizador) — zero
+resposta em qualquer combinação.**
+
+**Diagnóstico diferencial descartado:** não foi degradação do cabo — o
+mesmo cabo continuava dando handshakes reais no Astra G antes e depois
+dessa sessão. O silêncio foi específico desse Corsa.
+
+### Causa raiz provável: esse Corsa provavelmente fala CAN bus, não Linha K
+
+Pesquisa externa confirmou: **"o sistema CAN bus é geralmente encontrado
+em modelos Corsa C de 2006-2009"** — a faixa exata do ano informado pelo
+usuário (2009). Um fórum brasileiro (corsaclube.com.br) confirma que
+mesmo modelos FlexPower dessa era "usam um protocolo de comunicação que
+não é suportado por scanners OBD2 de consumidor comuns".
+
+**Conclusão:** nosso cabo KKL 409.1 (FTDI FT232RL) é um conversor
+serial↔Linha K puro, sem nenhuma inteligência de protocolo — fisicamente
+não consegue captar nada de uma ECU que fala CAN (pinos 6/14 do OBD2, não
+pino 7). Não é bug de código, não é fiação com defeito, não é chute de
+endereço errado — é hardware fundamentalmente incompatível com o
+barramento desse veículo específico.
+
+### Caminho já pesquisado para dar suporte a CAN no futuro
+
+Ver pesquisa completa no chat (29/09/2026). Resumo:
+
+- **Opção recomendada: adaptador ELM327** — mesma faixa de preço do KKL
+  409.1, mas com chip que já entende CAN nativamente (além de K-line).
+  Conecta via USB/serial, o que permite criar um `ELM327Transport` novo
+  ao lado do `RealSerialTransport` existente, reaproveitando a mesma
+  abstração `ITransport` já usada no projeto. Biblioteca Python madura
+  disponível: [python-OBD](https://github.com/brendan-w/python-OBD).
+  Limitação: bom pra PIDs padrão OBD-II; funções especificas GM mais
+  profundas (tipo Security Access) provavelmente exigiriam a mesma
+  pesquisa empírica que fizemos em KWP2000, agora em CAN/UDS.
+- **Opção alternativa: módulo MCP2515** — mais barato, mas precisa de um
+  Arduino/Raspberry Pi como ponte (interface SPI, não serial direto) —
+  mais peças de hardware e firmware pra manter. Mais poder bruto, mais
+  trabalho de integração.
+
+**Decisão do usuário (29/09/2026):** não implementar CAN agora. Foco
+100% em fechar a leitura real de DTC no Astra G primeiro (que já é
+suportado pelo código, só falta a linha ficar estável o suficiente pra
+completar `services.read_dtcs()` com sucesso). CAN/Corsa fica documentado
+aqui como próximo passo preparado, não como trabalho em andamento.
+
