@@ -136,16 +136,18 @@ docker compose up -d postgres          # sobe o banco (porta 55432, evita
 python -c "from catalog.db import get_connection; from catalog.apply_schema import apply_schema; \
            conn = get_connection(); apply_schema(conn)"   # cria as tabelas
 
-python -c "from catalog.db import get_connection; from catalog.seed import seed_vehicles, seed_sample_parts; \
-           conn = get_connection(); seed_vehicles(conn); seed_sample_parts(conn)"   # popula dados reais
+python -c "from catalog.db import get_connection; \
+           from catalog.seed import seed_vehicles, seed_sample_parts, seed_corsa_c_parts; \
+           conn = get_connection(); seed_vehicles(conn); seed_sample_parts(conn); seed_corsa_c_parts(conn)"
 ```
 
-**Status:** 25 peças reais catalogadas (código, preço médio pesquisado em
+**Status:** 25 peças reais do Astra G (código, preço médio pesquisado em
 fontes brasileiras — Mercado Livre, Loja do Mecânico, lojas de peças GM),
-cobrindo 9 sistemas do Astra G (motor, freios, suspensão, elétrica,
-arrefecimento, ar-condicionado, câmbio, escapamento, carroceria). `corsa_c`
-e `vectra_b` ainda não têm peças cadastradas — só existem como veículo no
-banco. Ainda sem API HTTP por cima (decisão consciente, ver a spec).
+cobrindo 9 sistemas (motor, freios, suspensão, elétrica, arrefecimento,
+ar-condicionado, câmbio, escapamento, carroceria) + 4 peças iniciais do
+Corsa C (motor/freios). `vectra_b` ainda não tem peças cadastradas — só
+existe como veículo no banco. Ainda sem API HTTP por cima (decisão
+consciente, ver a spec).
 
 ## Testes
 
@@ -218,8 +220,8 @@ foi integrado, comparativo com o mercado, fontes):
   fisicamente** — todas as posições da chave seletora testadas (3, 12/13,
   1/9) sempre respondem com o endereço do motor (`0x11`), sugerindo que
   esse carro só expõe a Linha K do motor no conector OBD2.
-- Popular o catálogo (`catalog/`) com peças do `corsa_c` e `vectra_b` —
-  hoje só o Astra G tem peças cadastradas.
+- Continuar populando o catálogo (`catalog/`) — Corsa C tem só 4 peças
+  iniciais, `vectra_b` ainda nenhuma.
 - Suporte a CAN bus (necessário para veículos como o Corsa C 2009+) — não
   implementado; caminho pesquisado é um adaptador ELM327 +
   [`python-OBD`](https://github.com/brendan-w/python-OBD) como um novo
