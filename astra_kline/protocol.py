@@ -10,6 +10,7 @@ from enum import Enum
 from astra_kline import timing
 from astra_kline.errors import (
     EchoMismatchError,
+    KLineError,
     KLineTimeoutError,
     NegativeResponseError,
     ProtocolInitError,
@@ -259,3 +260,44 @@ def send_tester_present(transport, codec: FrameCodec) -> None:
     real (freediag, por exemplo, faz keepalive automatico).
     """
     send_and_receive(transport, codec, payload=bytes([0x3E, 0x00]))
+
+
+def send_and_receive_with_keepalive(
+    transport,
+    codec: FrameCodec,
+    payload: bytes,
+    max_attempts: int = 5,
+) -> ParsedFrame:
+    """
+    Como `send_and_receive_with_retry`, mas pra usar DEPOIS que uma sessao
+    de diagnostico (StartDiagnosticSession) ja foi estabelecida -- ex.:
+    ReadECUId, ReadDTC. Documentado como padrao real de falha do KWP2000
+    (ver docs/pesquisa-e-evolucao-do-projeto.md secao 11): a ECU derruba a
+    sessao sozinha se ficar sem nenhuma atividade de diagnostico por
+    P3max (~5s), e o proximo pedido simplesmente para de responder -- sem
+    nenhum erro explicito, parecendo problema de cabo/linha quando na
+    verdade e so a sessao ter expirado.
+
+    Em `KLineTimeoutError`, manda TesterPresent (Service 0x3E) antes de
+    tentar o pedido original de novo, reforcando a sessao. Se a sessao ja
+    tiver caido de vez, o proprio TesterPresent tambem nao recebe resposta
+    -- isso e tratado como mais uma tentativa comum (nao quebra o loop),
+    ate `max_attempts` esgotar. Nao usar isso pra `start_diagnostic_session`
+    em si: TesterPresent so faz sentido depois que a sessao ja existe.
+    """
+    last_error: Exception | None = None
+    for _attempt in range(max_attempts):
+        try:
+            return send_and_receive(transport, codec, payload=payload)
+        except KLineTimeoutError as err:
+            last_error = err
+            try:
+                send_tester_present(transport, codec)
+            except KLineError:
+                pass  # sessao provavelmente ja caiu -- deixa a proxima tentativa decidir
+        except EchoMismatchError as err:
+            last_error = err
+    raise KLineTimeoutError(
+        f"Sem resposta valida apos {max_attempts} tentativas (com TesterPresent de reforco "
+        f"entre elas). Ultimo erro: {last_error}"
+    )

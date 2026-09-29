@@ -478,3 +478,48 @@ suportado pelo código, só falta a linha ficar estável o suficiente pra
 completar `services.read_dtcs()` com sucesso). CAN/Corsa fica documentado
 aqui como próximo passo preparado, não como trabalho em andamento.
 
+## 11. Correção: TesterPresent de reforço contra P3max (29/09/2026)
+
+Sintoma que motivou essa pesquisa: no Astra G, `StartCommunication` e
+`StartDiagnosticSession` (`session_type=0x92`) sempre confirmavam sucesso,
+mas o pedido seguinte (`ReadECUId`, `ReadDTC`) **sempre** dava timeout —
+sem nenhuma resposta, nem negativa.
+
+### O que a pesquisa externa confirmou
+
+Padrão bem documentado do KWP2000: depois do `StartDiagnosticSession`, a
+ECU só mantém a sessão ativa por um tempo limitado (**P3max**, ~5s) sem
+nenhuma atividade de diagnóstico. Se esse tempo passar, a ECU **volta
+sozinha pro modo normal** e para de responder — sem gerar erro explícito,
+parecendo exatamente "problema de cabo" quando na verdade é sessão
+expirada. Citação de fórum: *"o próximo pedido que você manda falha
+silenciosamente, e você culpa o cabo. Mas o cabo estava bom — foi o
+protocolo KWP2000 que expirou."* Ferramentas reais (freediag) mandam
+`TesterPresent` (Service `0x3E`) periodicamente exatamente por causa
+disso.
+
+### Correção aplicada
+
+`protocol.send_tester_present()` já existia no código desde a Fase 2, mas
+**nunca era chamada automaticamente** em lugar nenhum do fluxo real.
+Adicionada `protocol.send_and_receive_with_keepalive()`: em
+`KLineTimeoutError`, manda `TesterPresent` como reforço antes de tentar o
+pedido original de novo (se a sessão já tiver caído de vez, o próprio
+TesterPresent também não responde — tratado como só mais uma tentativa
+comum, não quebra o loop). Respostas negativas legítimas (ex.:
+`invalidKey` do Security Access) continuam propagando na hora, sem
+retry — só timeout/eco corrompido acionam o reforço.
+
+Trocado em todos os serviços que rodam depois da sessão já estabelecida:
+`services.read_ecu_id`, `read_dtcs`, `clear_dtcs`, `read_measuring_block`,
+e `security_access.request_seed`/`send_key`/`remote_pairing.learn_new_key`.
+`start_diagnostic_session` continua usando `send_and_receive_with_retry`
+(sem TesterPresent) de propósito — antes da sessão existir, mandar
+TesterPresent não faz sentido nenhum.
+
+**Status:** implementado e testado (139 testes passando, incluindo 3
+novos cobrindo o reforço/desistência/sessão-já-caída). **Ainda não
+validado em hardware real** — próximo passo é testar no Astra G e
+confirmar se isso resolve o timeout que nunca deixou a gente ler um DTC
+de verdade.
+

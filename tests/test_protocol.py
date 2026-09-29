@@ -210,6 +210,67 @@ def test_start_diagnostic_session_gives_up_after_max_attempts():
     assert codec.read_response_calls == 3
 
 
+def test_send_and_receive_with_keepalive_sends_tester_present_before_retrying_on_timeout():
+    """
+    Padrao documentado do KWP2000 (docs/pesquisa-e-evolucao-do-projeto.md
+    secao 11): apos StartDiagnosticSession, a ECU derruba a sessao sozinha
+    se ficar sem nenhuma atividade de diagnostico por P3max (~5s). Em vez
+    de so reenviar o mesmo pedido cego, manda TesterPresent (Service 0x3E)
+    entre tentativas -- reforca a sessao antes de tentar de novo.
+    """
+    real_codec = KWP2000Frame(target_address=0x01)
+    responses = [
+        b"",  # 1a tentativa do pedido real: timeout
+        _build_positive(real_codec),  # resposta do TesterPresent de reforco
+        _build_positive(real_codec),  # 2a tentativa do pedido real: sucesso
+    ]
+    codec = _ScriptedCodec(real_codec, responses)
+    transport = _EchoTransport()
+
+    parsed = protocol.send_and_receive_with_keepalive(
+        transport, codec, payload=bytes([0x1A, 0x80]), max_attempts=5
+    )
+
+    assert parsed.payload[0] == 0x5A
+    assert codec.read_response_calls == 3
+    tester_present_frame = real_codec.build(bytes([0x3E, 0x00]))
+    assert tester_present_frame in transport.written_history
+
+
+def test_send_and_receive_with_keepalive_gives_up_after_max_attempts():
+    real_codec = KWP2000Frame(target_address=0x01)
+    responses = [b""] * 20  # nunca responde, nem ao pedido nem ao TesterPresent
+    codec = _ScriptedCodec(real_codec, responses)
+    transport = _EchoTransport()
+
+    with pytest.raises(KLineTimeoutError):
+        protocol.send_and_receive_with_keepalive(
+            transport, codec, payload=bytes([0x1A, 0x80]), max_attempts=3
+        )
+
+
+def test_send_and_receive_with_keepalive_survives_tester_present_also_timing_out():
+    """
+    Se a sessao ja caiu de vez, o proprio TesterPresent tambem nao recebe
+    resposta -- isso nao deve quebrar o loop, so soma mais uma tentativa
+    sem sucesso ate esgotar max_attempts.
+    """
+    real_codec = KWP2000Frame(target_address=0x01)
+    responses = [
+        b"",  # pedido real: timeout
+        b"",  # TesterPresent de reforco: tambem timeout (sessao ja caiu)
+        _build_positive(real_codec),  # pedido real, 2a tentativa: sucesso
+    ]
+    codec = _ScriptedCodec(real_codec, responses)
+    transport = _EchoTransport()
+
+    parsed = protocol.send_and_receive_with_keepalive(
+        transport, codec, payload=bytes([0x1A, 0x80]), max_attempts=5
+    )
+
+    assert parsed.payload[0] == 0x5A
+
+
 def test_send_tester_present_succeeds_after_init():
     transport, codec = _kwp2000_setup()
     protocol.slow_5baud_init(transport, target_address=0x01)
@@ -222,10 +283,12 @@ class _EchoTransport:
     def __init__(self):
         self._last_written = b""
         self.write_count = 0
+        self.written_history: list[bytes] = []
 
     def write(self, data: bytes) -> None:
         self.write_count += 1
         self._last_written = data
+        self.written_history.append(data)
 
     def read(self, size: int, timeout: float | None = None) -> bytes:
         return self._last_written

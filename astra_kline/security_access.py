@@ -151,13 +151,13 @@ def available_algorithms() -> dict[str, SeedKeyAlgorithm]:
 
 
 def request_seed(transport, codec: FrameCodec, subfunction: int = 0x01) -> bytes:
-    parsed = protocol.send_and_receive(transport, codec, payload=bytes([0x27, subfunction]))
+    parsed = protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x27, subfunction]))
     return parsed.payload[2:]
 
 
 def send_key(transport, codec: FrameCodec, subfunction: int, key: bytes) -> None:
     try:
-        protocol.send_and_receive(transport, codec, payload=bytes([0x27, subfunction]) + key)
+        protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x27, subfunction]) + key)
     except NegativeResponseError as err:
         if err.code == 0x36:
             raise SecurityAccessLockedError(err.code) from err

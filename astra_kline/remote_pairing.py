@@ -17,7 +17,7 @@ LEARN_NEW_KEY_ROUTINE_ID = 0xE0  # PLACEHOLDER: id real desconhecido, pendente d
 
 def learn_new_key(transport, codec: FrameCodec) -> None:
     try:
-        protocol.send_and_receive(
+        protocol.send_and_receive_with_keepalive(
             transport, codec, payload=bytes([0x31, LEARN_NEW_KEY_ROUTINE_ID])
         )
     except NegativeResponseError as err:

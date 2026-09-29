@@ -17,12 +17,12 @@ class DTC:
 
 
 def read_ecu_id(transport, codec: FrameCodec) -> str:
-    parsed = protocol.send_and_receive_with_retry(transport, codec, payload=bytes([0x1A, 0x80]))
+    parsed = protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x1A, 0x80]))
     return parsed.payload[1:].decode("ascii", errors="replace")
 
 
 def read_dtcs(transport, codec: FrameCodec) -> list[DTC]:
-    parsed = protocol.send_and_receive_with_retry(transport, codec, payload=bytes([0x18, 0x00]))
+    parsed = protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x18, 0x00]))
     data = parsed.payload
     count = data[1]
     dtcs = []
@@ -35,11 +35,11 @@ def read_dtcs(transport, codec: FrameCodec) -> list[DTC]:
 
 
 def clear_dtcs(transport, codec: FrameCodec) -> None:
-    protocol.send_and_receive(transport, codec, payload=bytes([0x14, 0xFF, 0x00]))
+    protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x14, 0xFF, 0x00]))
 
 
 def read_measuring_block(transport, codec: FrameCodec, block_id: int) -> bytes:
-    parsed = protocol.send_and_receive(transport, codec, payload=bytes([0x21, block_id]))
+    parsed = protocol.send_and_receive_with_keepalive(transport, codec, payload=bytes([0x21, block_id]))
     return parsed.payload[2:]
 
 
