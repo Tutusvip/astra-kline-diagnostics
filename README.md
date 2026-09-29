@@ -6,12 +6,21 @@ FT232RL). Cobre 5-baud init (ISO 9141-2), os protocolos KW82 e KWP2000
 (ISO 14230), leitura/limpeza de DTCs, blocos de medição, Security Access
 (Seed/Key) e pareamento de telecomando — com GUI, CLI e um `.exe` portátil.
 
-**Status:** em **04/09/2026**, o cabo físico (VAG KKL 409.1 + FiatECUScan com chave
-seletora de 4 posições, chip FTDI FT232R na `COM8`) foi testado no carro real.
-A alimentação de 12V da tomada OBD2 e o eco half-duplex foram validados com 100% de
-sucesso. A ECU do motor respondeu na Linha K no endereço físico **`0x11`** via
-**Fast Init** (ISO 14230-2). Detalhes completos e capturas brutas documentados em
-[docs/pesquisa-e-evolucao-do-projeto.md](docs/pesquisa-e-evolucao-do-projeto.md#8-validação-em-hardware-real-04092026--o-dia-1).
+Além do scanner, o projeto inclui um **catálogo de peças e ferramentas**
+(`catalog/`, Postgres) — primeiro passo de uma evolução maior do projeto em
+direção a um assistente de reparo (ver
+[docs/ideia-assistente-multiagente-rag.md](docs/ideia-assistente-multiagente-rag.md)).
+
+**Status (29/09/2026):** testado em hardware real (Astra G 2001, cabo KKL
+409.1, `COM8`). A ECU do motor responde no endereço `0x11` via **Fast Init**
+(ISO 14230-4) — `StartCommunication` e `StartDiagnosticSession`
+(`session_type=0x92`, confirmado em campo) completam com sucesso de forma
+repetível. Leitura real de DTC/ID ainda não validada em hardware (correção
+de keep-alive contra expiração de sessão implementada, aguardando teste).
+Testado também num Chevrolet Corsa C 2009: sem resposta em nenhum pino —
+provável causa é o carro usar **CAN bus**, protocolo que este cabo (Linha K
+pura) não consegue falar. Detalhes completos, capturas brutas e toda a
+pesquisa em [docs/pesquisa-e-evolucao-do-projeto.md](docs/pesquisa-e-evolucao-do-projeto.md).
 
 ## Arquitetura
 
@@ -61,7 +70,7 @@ por isso todo o desenvolvimento avançou sem o cabo físico em mãos.
 | `logging_transport.py` | `LoggingTransport` — decorator que registra todo TX/RX (base do sniffer da GUI) |
 | `framing.py` | `KW82Frame`, `KWP2000Frame`, checksum, encode/decode de DTC (SAE J2012) |
 | `ecu_sim.py` | `SimulatedECU` — módulo fake que responde a 5-baud init e aos serviços de diagnóstico |
-| `protocol.py` | `slow_5baud_init`, `detect_protocol`, `send_and_receive` (eco + retry de `busyRepeatRequest`/`responsePending`), `start_diagnostic_session`, `send_tester_present` |
+| `protocol.py` | `slow_5baud_init`, `fast_init`, `detect_protocol`, `send_and_receive` (eco + retry de `busyRepeatRequest`/`responsePending`), `send_and_receive_with_retry` (retry de ruído de linha), `send_and_receive_with_keepalive` (retry + `TesterPresent` de reforço contra expiração de sessão), `start_diagnostic_session`, `send_tester_present` |
 | `services.py` | `read_ecu_id`, `read_dtcs`, `clear_dtcs`, `read_measuring_block` |
 | `security_access.py` | Fluxo Seed/Key (Service 0x27) + 6 algoritmos candidatos (`available_algorithms()`) |
 | `remote_pairing.py` | `learn_new_key` — pareamento de telecomando (exige Security Access prévio) |
@@ -112,18 +121,47 @@ docker compose run --rm astra pytest -v
 docker compose run --rm astra python main.py --sim --module motor
 ```
 
+## Catálogo de peças e ferramentas (`catalog/`)
+
+Banco Postgres com o schema `vehicles` → `parts` → `part_tools` ← `tools`
+(peça pertence a um veículo só; ferramenta é compartilhada entre peças e
+veículos — uma chave de 10mm serve várias peças diferentes). Ver a spec
+completa em
+[docs/superpowers/specs/2026-09-13-catalogo-pecas-ferramentas-design.md](docs/superpowers/specs/2026-09-13-catalogo-pecas-ferramentas-design.md).
+
+```bash
+docker compose up -d postgres          # sobe o banco (porta 55432, evita
+                                        # conflito com Postgres nativo do Windows)
+
+python -c "from catalog.db import get_connection; from catalog.apply_schema import apply_schema; \
+           conn = get_connection(); apply_schema(conn)"   # cria as tabelas
+
+python -c "from catalog.db import get_connection; from catalog.seed import seed_vehicles, seed_sample_parts; \
+           conn = get_connection(); seed_vehicles(conn); seed_sample_parts(conn)"   # popula dados reais
+```
+
+**Status:** 25 peças reais catalogadas (código, preço médio pesquisado em
+fontes brasileiras — Mercado Livre, Loja do Mecânico, lojas de peças GM),
+cobrindo 9 sistemas do Astra G (motor, freios, suspensão, elétrica,
+arrefecimento, ar-condicionado, câmbio, escapamento, carroceria). `corsa_c`
+e `vectra_b` ainda não têm peças cadastradas — só existem como veículo no
+banco. Ainda sem API HTTP por cima (decisão consciente, ver a spec).
+
 ## Testes
 
 ```bash
 pytest -v
 ```
 
-~87 testes, todos rodando contra `SimulatedTransport`/`SimulatedECU` — nenhum
-precisa do cabo físico. Cobertura: framing/checksum, 5-baud init e detecção de
-protocolo, tratamento de eco e de `busyRepeatRequest`/`responsePending`,
-serviços de diagnóstico, Security Access (incluindo lockout), pareamento, e a
-lógica por trás da GUI (chamando os métodos `_worker` diretamente, sem
-depender do event loop do Tkinter).
+139 testes. Os do `astra_kline`/`gui` rodam contra `SimulatedTransport`/
+`SimulatedECU` — nenhum precisa do cabo físico. Os de `catalog/` são de
+integração real contra o Postgres (`docker compose up -d postgres` antes de
+rodar, ou eles são pulados automaticamente). Cobertura: framing/checksum,
+5-baud init e Fast Init, detecção de protocolo, tratamento de eco e de
+`busyRepeatRequest`/`responsePending`/expiração de sessão (`TesterPresent`),
+serviços de diagnóstico, Security Access (incluindo lockout), pareamento, a
+lógica por trás da GUI, e o schema/seed do catálogo (constraints de FK,
+idempotência).
 
 ## Documentação por fase
 
@@ -154,29 +192,36 @@ foi integrado, comparativo com o mercado, fontes):
   - Posição 12/13 = Alarme / Imobilizador (Pinos 12 e 13)
 - Comunicação serial a 10400 baud, suportando tanto 5-baud init quanto Fast Init (pulso 25ms LOW / 25ms HIGH)
 
-## O que já foi implementado a partir do Dia 1 (não precisa mais do cabo pra existir)
+## O que já foi confirmado em hardware real
 
-- **Fast Init (ISO 14230-4)** — `protocol.fast_init()`, confirmado como o método
-  que o motor aceita. GUI e CLI (`--init fast|slow`) já suportam os dois, com
-  `fast` como padrão.
-- **Correção de bug real no parser KWP2000** — `KWP2000Frame` não decodificava
-  frames sem endereçamento físico (bit `0x80` do FMT zerado), formato que a
-  ECU usou numa das respostas capturadas. Corrigido e testado com os bytes
-  exatos da captura real.
-- Endereço do motor atualizado para `0x11` em `astra_kline/vehicles.py`.
+- **Fast Init (ISO 14230-4)** — `protocol.fast_init()`, único método que o
+  motor do Astra G aceita (5-baud nunca respondeu). Alterna formato
+  com/sem endereçamento a cada tentativa (link é ruidoso, não o formato que
+  está errado). GUI e CLI (`--init fast|slow`) suportam os dois, `fast` como
+  padrão.
+- **`StartDiagnosticSession` com `session_type=0x92`** — valor real
+  descoberto testando candidatos contra o hardware (`0x81`, o antigo
+  placeholder, é sempre rejeitado).
+- Correção de bug real no parser KWP2000 (frames sem endereçamento físico) e
+  do buffer de entrada serial (bytes de leitura anterior sendo confundidos
+  com resposta nova).
+- Endereço do motor confirmado como `0x11` em `astra_kline/vehicles.py`.
 
-## O que ainda depende do cabo físico (Próximos Passos)
+## Próximos passos
 
-- **Testar `python main.py --sim ...` trocando `--sim` pelo cabo real** (ou o
-  botão Conectar da GUI, "Init: fast") contra o motor de verdade. Importante:
-  as capturas do Dia 1 (`generalReject` para os serviços `0xF0`, `0x82`,
-  `0xFF`) não vieram do nosso `protocol.fast_init()`/`start_diagnostic_session()`
-  — foram de tentativas anteriores (provavelmente do FiatECUScan). Nosso
-  `StartCommunication` (`0x81`) e `StartDiagnosticSession` (`0x10`) ainda não
-  foram testados contra o hardware real nenhuma vez.
-- Se o motor responder `generalReject` (0x10) ao nosso `StartDiagnosticSession`,
-  capturar o request/response real e ajustar o `session_type` em
-  `protocol.DEFAULT_DIAGNOSTIC_SESSION_TYPE` (hoje `0x81`, placeholder)
-- Testar os pinos 12/13 com a chave seletora para capturar o módulo de Alarme/Travamento e validar o pareamento de telecomando
-- Confirmar o algoritmo Seed/Key real do alarme contra o hardware
+- **Validar em hardware real se o `TesterPresent` de reforço
+  (`send_and_receive_with_keepalive`) resolve a leitura de DTC/ID** — até
+  agora só o handshake completa; `read_ecu_id`/`read_dtcs` sempre davam
+  timeout depois da sessão iniciar (suspeita: expiração de sessão por
+  P3max, ver seção 11 de `docs/pesquisa-e-evolucao-do-projeto.md`).
+- Módulo de Alarme/Imobilizador do Astra G **nunca foi localizado
+  fisicamente** — todas as posições da chave seletora testadas (3, 12/13,
+  1/9) sempre respondem com o endereço do motor (`0x11`), sugerindo que
+  esse carro só expõe a Linha K do motor no conector OBD2.
+- Popular o catálogo (`catalog/`) com peças do `corsa_c` e `vectra_b` —
+  hoje só o Astra G tem peças cadastradas.
+- Suporte a CAN bus (necessário para veículos como o Corsa C 2009+) — não
+  implementado; caminho pesquisado é um adaptador ELM327 +
+  [`python-OBD`](https://github.com/brendan-w/python-OBD) como um novo
+  `ITransport`, sem descartar o que já existe pra Linha K.
 
