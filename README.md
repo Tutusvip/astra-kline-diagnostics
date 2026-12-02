@@ -1,5 +1,13 @@
 # Astra K-Line Diagnostics
 
+![Status](https://img.shields.io/badge/status-em%20desenvolvimento-orange)
+![Python](https://img.shields.io/badge/python-3.11+-blue)
+![Testes](https://img.shields.io/badge/testes-139-brightgreen)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-cat%C3%A1logo-336791)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+> Projeto pessoal que une minha formação de **Técnico em Eletrônica (IFB)** com engenharia de software. Fiz engenharia reversa de protocolos automotivos (ISO 9141-2 / KWP2000) a partir de capturas reais no meu próprio carro, com transporte simulado para testar tudo sem hardware.
+
 Ferramenta Python de engenharia reversa e diagnóstico automotivo para a linha K
 (K-Line) do Chevrolet/Opel Astra G (2001), via cabo VAG KKL 409.1 (chip FTDI
 FT232RL). Cobre 5-baud init (ISO 9141-2), os protocolos KW82 e KWP2000
@@ -227,3 +235,10 @@ foi integrado, comparativo com o mercado, fontes):
   [`python-OBD`](https://github.com/brendan-w/python-OBD) como um novo
   `ITransport`, sem descartar o que já existe pra Linha K.
 
+## Autor
+
+**Thales Sousa**: [LinkedIn](https://www.linkedin.com/in/thales-sousa-249062234/) · [GitHub](https://github.com/Tutusvip)
+
+## Licença
+
+[MIT](LICENSE). Uso por sua conta e risco: ferramenta de diagnóstico para o próprio veículo.
